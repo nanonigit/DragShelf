@@ -59,7 +59,7 @@ The language selector updates Settings, the shelf, and the menu-bar menu without
 
 ### Install
 
-Requirements: **macOS 14 or later**. The current v0.2.1 download is for **Apple Silicon (arm64)** Macs.
+Requirements: **macOS 14 or later**. The current v0.3.0 download is for **Apple Silicon (arm64)** Macs.
 
 **Signing notice & Gatekeeper:** DragShelf is free, open-source, and ad-hoc signed (without an Apple Developer ID certificate). On macOS Sonoma/Sequoia, Gatekeeper may display a prompt stating that the app *"is damaged and can't be opened"* or *"cannot be opened because the developer cannot be verified"*. 
 
@@ -78,7 +78,7 @@ brew tap nanonigit/dragshelf
 brew install --cask dragshelf
 ```
 
-Or download `DragShelf-0.2.1-macos-arm64.zip` from [GitHub Releases](https://github.com/nanonigit/DragShelf/releases), extract it, and put `DragShelf.app` in **Applications**.
+Or download `DragShelf-0.3.0-macos-arm64.zip` from [GitHub Releases](https://github.com/nanonigit/DragShelf/releases), extract it, and put `DragShelf.app` in **Applications**.
 
 ### Permissions and current limitations
 
@@ -155,7 +155,7 @@ ChatGPT や Claude、Cursor などの AI ツールを日常的に使うように
 
 ### インストール
 
-動作環境は **macOS 14 以降**（Apple Silicon / arm64）です。最新の v0.2.1 配布バイナリを利用できます。
+動作環境は **macOS 14 以降**（Apple Silicon / arm64）です。最新の v0.3.0 配布バイナリを利用できます。
 
 **署名・起動について（Gatekeeperの回避）:** 本アプリはオープンソースのアドホック署名でビルドされているため、macOS のセキュリティ機能（Gatekeeper）により「壊れているため開けません」「開発元を検証できません」と警告される場合があります。その場合はターミナルで以下の1行を実行してください：
 
@@ -172,7 +172,7 @@ brew tap nanonigit/dragshelf
 brew install --cask dragshelf
 ```
 
-または、[GitHub Releases](https://github.com/nanonigit/DragShelf/releases) から `DragShelf-0.2.1-macos-arm64.zip` を取得し、展開した `DragShelf.app` を **「アプリケーション」**へ置きます。
+または、[GitHub Releases](https://github.com/nanonigit/DragShelf/releases) から `DragShelf-0.3.0-macos-arm64.zip` を取得し、展開した `DragShelf.app` を **「アプリケーション」**へ置きます。
 
 ### 権限と、現在の制限
 
