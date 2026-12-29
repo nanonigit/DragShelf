@@ -19,6 +19,8 @@ final class ShelfManagementWindow: NSObject, NSTableViewDataSource, NSTableViewD
     private let table = NSTableView()
     private let tabs = NSTabView(frame: NSRect(x: 0, y: 0, width: 600, height: 700))
     private let languagePopup = NSPopUpButton(frame: .zero, pullsDown: false)
+    private let identityButton = NSButton(frame: .zero)
+    private let identitySubtitleLabel = NSTextField(labelWithString: L(.productSubtitle))
     private var localizedLabels: [(NSTextField, AppText)] = []
     private let countLabel = NSTextField(labelWithString: "")
     private let emptyLabel = NSTextField(labelWithString: L(.emptyFiles))
@@ -52,6 +54,7 @@ final class ShelfManagementWindow: NSObject, NSTableViewDataSource, NSTableViewD
     var onDockVisibilityChange: ((Bool) -> Void)?
     var onOpenInputSettings: (() -> Void)?
     var onCheckForUpdates: (() -> Void)?
+    var onOpenAbout: (() -> Void)?
     var systemStatusProvider: (() -> SystemStatus)?
 
     init(model: ShelfModel, previews: FilePreviewStore, displayMode: ShelfDisplayMode,
@@ -62,19 +65,25 @@ final class ShelfManagementWindow: NSObject, NSTableViewDataSource, NSTableViewD
                           styleMask: [.titled, .closable, .miniaturizable, .resizable],
                           backing: .buffered, defer: false)
         super.init()
-        window.title = L(.managementTitle)
+        window.title = L(.settings)
         window.minSize = NSSize(width: 600, height: 560)
         window.center()
         window.isReleasedWhenClosed = false
 
+        let header = makeProductIdentityHeader()
+        header.translatesAutoresizingMaskIntoConstraints = false
         tabs.translatesAutoresizingMaskIntoConstraints = false
         let content = NSView()
         window.contentView = content
+        content.addSubview(header)
         content.addSubview(tabs)
         NSLayoutConstraint.activate([
+            header.leadingAnchor.constraint(equalTo: content.leadingAnchor, constant: 16),
+            header.trailingAnchor.constraint(lessThanOrEqualTo: content.trailingAnchor, constant: -16),
+            header.topAnchor.constraint(equalTo: content.topAnchor, constant: 10),
             tabs.leadingAnchor.constraint(equalTo: content.leadingAnchor, constant: 12),
             tabs.trailingAnchor.constraint(equalTo: content.trailingAnchor, constant: -12),
-            tabs.topAnchor.constraint(equalTo: content.topAnchor, constant: 10),
+            tabs.topAnchor.constraint(equalTo: header.bottomAnchor, constant: 8),
             tabs.bottomAnchor.constraint(equalTo: content.bottomAnchor, constant: -12),
         ])
 
@@ -289,7 +298,9 @@ final class ShelfManagementWindow: NSObject, NSTableViewDataSource, NSTableViewD
 
     /// Change text in place: retain the active tab, controls, and parked-file model.
     func refreshLanguage() {
-        window.title = L(.managementTitle)
+        window.title = L(.settings)
+        identitySubtitleLabel.stringValue = L(.productSubtitle)
+        identityButton.setAccessibilityLabel("\(L(.aboutApp)) v\(GitHubUpdater.currentVersionString)")
         tabs.tabViewItems[0].label = L(.settings)
         tabs.tabViewItems[1].label = L(.parkedItems)
         languagePopup.selectItem(at: AppLanguage.allCases.firstIndex(of: AppLanguage.restored(from: .standard)) ?? 0)
@@ -313,6 +324,68 @@ final class ShelfManagementWindow: NSObject, NSTableViewDataSource, NSTableViewD
         table.tableColumns.first?.title = L(.parkedFiles)
         refreshFiles()
         refreshSystemStatus()
+    }
+
+    private func makeProductIdentityHeader() -> NSView {
+        let iconView = NSImageView()
+        iconView.image = Self.productIconImage()
+        iconView.imageScaling = .scaleProportionallyUpOrDown
+        iconView.translatesAutoresizingMaskIntoConstraints = false
+        NSLayoutConstraint.activate([
+            iconView.widthAnchor.constraint(equalToConstant: 26),
+            iconView.heightAnchor.constraint(equalToConstant: 26),
+        ])
+
+        let nameLabel = NSTextField(labelWithString: "DragShelf")
+        nameLabel.font = .systemFont(ofSize: 14, weight: .semibold)
+        nameLabel.textColor = .labelColor
+
+        identitySubtitleLabel.font = .systemFont(ofSize: 11)
+        identitySubtitleLabel.textColor = .secondaryLabelColor
+
+        let textStack = NSStackView(views: [nameLabel, identitySubtitleLabel])
+        textStack.orientation = .vertical
+        textStack.alignment = .leading
+        textStack.spacing = 1
+
+        let row = NSStackView(views: [iconView, textStack])
+        row.orientation = .horizontal
+        row.alignment = .centerY
+        row.spacing = 8
+        row.translatesAutoresizingMaskIntoConstraints = false
+
+        identityButton.title = ""
+        identityButton.isBordered = false
+        identityButton.bezelStyle = .regularSquare
+        identityButton.target = self
+        identityButton.action = #selector(openAbout(_:))
+        identityButton.toolTip = "DragShelf v\(GitHubUpdater.currentVersionString)"
+        identityButton.setAccessibilityIdentifier("productIdentityHeader")
+        identityButton.setAccessibilityLabel("\(L(.aboutApp)) v\(GitHubUpdater.currentVersionString)")
+        identityButton.translatesAutoresizingMaskIntoConstraints = false
+
+        let container = NSView()
+        container.addSubview(row)
+        container.addSubview(identityButton)
+        NSLayoutConstraint.activate([
+            row.leadingAnchor.constraint(equalTo: container.leadingAnchor),
+            row.trailingAnchor.constraint(equalTo: container.trailingAnchor),
+            row.topAnchor.constraint(equalTo: container.topAnchor),
+            row.bottomAnchor.constraint(equalTo: container.bottomAnchor),
+            identityButton.leadingAnchor.constraint(equalTo: container.leadingAnchor),
+            identityButton.trailingAnchor.constraint(equalTo: container.trailingAnchor),
+            identityButton.topAnchor.constraint(equalTo: container.topAnchor),
+            identityButton.bottomAnchor.constraint(equalTo: container.bottomAnchor),
+        ])
+        return container
+    }
+
+    static func productIconImage() -> NSImage? {
+        if let url = Bundle.main.url(forResource: "DragShelf", withExtension: "icns"),
+           let image = NSImage(contentsOf: url) {
+            return image
+        }
+        return NSApp.applicationIconImage ?? NSWorkspace.shared.icon(forFile: Bundle.main.bundlePath)
     }
 
     private func makePlacementControl() -> NSView {
@@ -461,6 +534,16 @@ final class ShelfManagementWindow: NSObject, NSTableViewDataSource, NSTableViewD
     }
     @objc private func openInputSettings(_ sender: NSButton) { onOpenInputSettings?() }
     @objc private func checkForUpdates(_ sender: NSButton) { onCheckForUpdates?() }
+    @objc private func openAbout(_ sender: NSButton) {
+        if let onOpenAbout {
+            onOpenAbout()
+        } else {
+            NSApp.orderFrontStandardAboutPanel(options: [
+                .applicationName: "DragShelf",
+                .applicationIcon: Self.productIconImage() as Any,
+            ])
+        }
+    }
     @objc private func showPermissionHelp(_ sender: NSButton) {
         let alert = NSAlert()
         alert.messageText = L(.inputMonitoring)

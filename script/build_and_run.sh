@@ -28,6 +28,7 @@ chmod +x "$LOGIN_BUNDLE/Contents/MacOS/DragShelfLoginItem"
 codesign --force --sign - "$LOGIN_BUNDLE"
 codesign --force --sign - "$APP_BUNDLE"
 codesign --verify --deep --strict "$APP_BUNDLE"
+touch "$APP_BUNDLE"
 
 if [[ "$MODE" != "--build-only" && "$MODE" != "build-only" ]]; then
   pkill -x "$APP_NAME" >/dev/null 2>&1 || true

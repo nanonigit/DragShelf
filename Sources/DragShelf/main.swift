@@ -50,6 +50,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
     private var statusItem: NSStatusItem?
     private var visibilityItem: NSMenuItem?
     private var countItem: NSMenuItem?
+    private var aboutItem: NSMenuItem?
+    private var appMenuAboutItem: NSMenuItem?
+    private var appMenuSettingsItem: NSMenuItem?
+    private var appMenuQuitItem: NSMenuItem?
     private var loggedFirstMove = false
     private let legacyLoginService = SMAppService.loginItem(identifier: "com.github.nanonigit.DragShelf.LoginItem")
     private let loginAgent = LoginLaunchAgent()
@@ -60,6 +64,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
     }
 
     func applicationDidFinishLaunching(_ notification: Notification) {
+        if let icon = ShelfManagementWindow.productIconImage() {
+            NSApp.applicationIconImage = icon
+        }
         DistributedNotificationCenter.default().addObserver(
             self, selector: #selector(reopenFromOtherInstance(_:)),
             name: DragShelfMain.reopenNotification, object: DragShelfMain.bundleID)
@@ -77,16 +84,21 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         menu.addItem(countItem)
         self.countItem = countItem
         menu.addItem(.separator())
+        let aboutItem = NSMenuItem(title: L(.aboutApp), action: #selector(openAbout), keyEquivalent: "")
+        menu.addItem(aboutItem)
+        self.aboutItem = aboutItem
         menu.addItem(NSMenuItem(title: L(.quit), action: #selector(quit), keyEquivalent: "q"))
         for entry in menu.items where entry.action != nil { entry.target = self }
         item.menu = menu
         statusItem = item
         item.isVisible = AppPresence.restored(from: .standard).menuBarVisible
+        installMainMenu()
         shelf.onLoginToggle = { [weak self] in self?.toggleLoginItem() }
         shelf.onLanguageChange = { [weak self] in self?.updateMenuState() }
         shelf.onMenuBarVisibilityChange = { [weak self] in self?.setMenuBarVisibility($0) }
         shelf.onDockVisibilityChange = { [weak self] in self?.setDockVisibility($0) }
         shelf.onOpenInputSettings = { [weak self] in self?.requestInputAccess() }
+        shelf.onOpenAbout = { [weak self] in self?.openAbout() }
         shelf.onCheckForUpdates = { [weak self] in
             guard let self else { return }
             self.updater.checkForUpdates(presentingWindow: self.shelf.managementWindow)
@@ -217,6 +229,44 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         shelf.openManagement()
     }
 
+    @objc private func openAbout() {
+        NSApp.activate(ignoringOtherApps: true)
+        var options: [NSApplication.AboutPanelOptionKey: Any] = [
+            .applicationName: "DragShelf",
+        ]
+        if let icon = ShelfManagementWindow.productIconImage() {
+            options[.applicationIcon] = icon
+        }
+        NSApp.orderFrontStandardAboutPanel(options: options)
+    }
+
+    private func installMainMenu() {
+        let mainMenu = NSMenu()
+        let appMenuItem = NSMenuItem()
+        let appMenu = NSMenu(title: "DragShelf")
+
+        let about = NSMenuItem(title: L(.aboutApp), action: #selector(openAbout), keyEquivalent: "")
+        about.target = self
+        appMenu.addItem(about)
+        appMenuAboutItem = about
+
+        let settings = NSMenuItem(title: L(.openManagement), action: #selector(openManagement), keyEquivalent: ",")
+        settings.target = self
+        appMenu.addItem(settings)
+        appMenuSettingsItem = settings
+
+        appMenu.addItem(.separator())
+
+        let quitItem = NSMenuItem(title: L(.quit), action: #selector(quit), keyEquivalent: "q")
+        quitItem.target = self
+        appMenu.addItem(quitItem)
+        appMenuQuitItem = quitItem
+
+        appMenuItem.submenu = appMenu
+        mainMenu.addItem(appMenuItem)
+        NSApp.mainMenu = mainMenu
+    }
+
     @objc private func requestInputAccess() {
         guard !CGPreflightListenEventAccess() else { return }
         let settingsURL = URL(string: "x-apple.systempreferences:com.apple.preference.security?Privacy_ListenEvent")!
@@ -249,7 +299,11 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
 
     private func updateMenuState() {
         statusItem?.menu?.items.first?.title = L(.openManagement)
+        aboutItem?.title = L(.aboutApp)
         statusItem?.menu?.items.last?.title = L(.quit)
+        appMenuAboutItem?.title = L(.aboutApp)
+        appMenuSettingsItem?.title = L(.openManagement)
+        appMenuQuitItem?.title = L(.quit)
         visibilityItem?.title = shelf.isVisible ? L(.hideShelf) : L(.showShelf)
         countItem?.title = L(.parkedCount, shelf.model.files.count)
         shelf.refreshManagementSystemStatus()

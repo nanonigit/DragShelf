@@ -1,3 +1,5 @@
+<img src="Resources/DragShelfIcon.png" alt="DragShelf" width="112">
+
 # DragShelf
 
 **Drag files between windows and apps, at your own pace.**

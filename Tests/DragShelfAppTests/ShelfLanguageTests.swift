@@ -48,6 +48,10 @@ final class ShelfLanguageTests: XCTestCase {
             views.compactMap { $0 as? NSButton }
                 .first { $0.accessibilityIdentifier() == "checkForUpdates" }
         )
+        let identityButton = try XCTUnwrap(
+            views.compactMap { $0 as? NSButton }
+                .first { $0.accessibilityIdentifier() == "productIdentityHeader" }
+        )
         let slider = try XCTUnwrap(views.compactMap { $0 as? NSSlider }.first)
         let historyControl = try XCTUnwrap(
             views.compactMap { $0 as? NSSegmentedControl }
@@ -57,22 +61,24 @@ final class ShelfLanguageTests: XCTestCase {
         XCTAssertEqual(placementButtons.count, ShelfPlacement.allCases.count)
         XCTAssertEqual(placementButtons.first { $0.accessibilityIdentifier() == "placement.leftBottom" }?.state, .on)
         XCTAssertEqual(historyControl.selectedSegment, 1)
-        XCTAssertEqual(management.window.title, "DragShelf Settings")
+        XCTAssertEqual(management.window.title, "Settings")
         XCTAssertEqual(tabs.tabViewItems.map(\.label), ["Settings", "Parked Items"])
         XCTAssertEqual(tabs.indexOfTabViewItem(tabs.selectedTabViewItem!), 0)
         XCTAssertEqual(language.indexOfSelectedItem, 0)
         XCTAssertEqual(updateButton.title, "Check for Updates")
+        XCTAssertTrue(identityButton.accessibilityLabel()?.contains("About DragShelf") == true)
         tabs.selectTabViewItem(at: 1)
 
         for (index, expectedTitle, expectedTabs) in [
-            (1, "DragShelf の管理", ["設定", "一時置き"]),
-            (0, "DragShelf Settings", ["Settings", "Parked Items"]),
-            (1, "DragShelf の管理", ["設定", "一時置き"])
+            (1, "設定", ["設定", "一時置き"]),
+            (0, "Settings", ["Settings", "Parked Items"]),
+            (1, "設定", ["設定", "一時置き"])
         ] {
             language.selectItem(at: index)
             XCTAssertTrue(language.sendAction(language.action, to: language.target))
             try await Task.sleep(for: .milliseconds(20))
             XCTAssertEqual(management.window.title, expectedTitle)
+            XCTAssertTrue(identityButton.accessibilityLabel()?.contains(L(.aboutApp)) == true)
             XCTAssertEqual(tabs.tabViewItems.map(\.label), expectedTabs)
             XCTAssertEqual(tabs.indexOfTabViewItem(tabs.selectedTabViewItem!), 1)
             XCTAssertEqual(displayControl.selectedSegment, 0)

@@ -18,6 +18,7 @@ final class ShelfController {
     var onDockVisibilityChange: ((Bool) -> Void)?
     var onOpenInputSettings: (() -> Void)?
     var onCheckForUpdates: (() -> Void)?
+    var onOpenAbout: (() -> Void)?
     var managementStatusProvider: (() -> ShelfManagementWindow.SystemStatus)?
     private var updateStatusText = ""
     private var updateBusy = false
@@ -122,6 +123,7 @@ final class ShelfController {
             newManagement.onDockVisibilityChange = { [weak self] in self?.onDockVisibilityChange?($0) }
             newManagement.onOpenInputSettings = { [weak self] in self?.onOpenInputSettings?() }
             newManagement.onCheckForUpdates = { [weak self] in self?.onCheckForUpdates?() }
+            newManagement.onOpenAbout = { [weak self] in self?.onOpenAbout?() }
             newManagement.systemStatusProvider = managementStatusProvider
             newManagement.setUpdateStatus(updateStatusText, isBusy: updateBusy)
             management = newManagement

@@ -103,6 +103,8 @@ public enum AppText: CaseIterable {
     case updateOpenReleasePage
     case updateOpenReleaseMessage
     case openReleasePage
+    case productSubtitle
+    case aboutApp
 
     public func text(in language: AppLanguage) -> String {
         let translations: (english: String, japanese: String)
@@ -186,6 +188,8 @@ public enum AppText: CaseIterable {
         case .updateOpenReleasePage: translations = ("Opened GitHub Releases for v%@", "v%@ の GitHub Releases を開きました")
         case .updateOpenReleaseMessage: translations = ("DragShelf is not running from a writable .app bundle. Open the GitHub Releases page to download v%@ manually?", "現在書き込み可能な .app バンドルから起動していないため自動差し替えできません。GitHub Releases ページを開いて v%@ をダウンロードしますか？")
         case .openReleasePage: translations = ("Open GitHub Releases", "GitHub Releases を開く")
+        case .productSubtitle: translations = ("Temporary File Shelf", "一時ファイル置き場")
+        case .aboutApp: translations = ("About DragShelf", "DragShelf について")
         }
         return language == .english ? translations.english : translations.japanese
     }
