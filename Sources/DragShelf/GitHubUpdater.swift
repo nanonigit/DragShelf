@@ -12,9 +12,16 @@ final class GitHubUpdater {
 
     var onStatusChange: ((String, Bool) -> Void)?
 
-    init(apiURL: URL = AppUpdatePlanner.defaultLatestReleaseAPIURL, session: URLSession = .shared) {
+    init(apiURL: URL = AppUpdatePlanner.defaultLatestReleaseAPIURL, session: URLSession? = nil) {
         self.apiURL = apiURL
-        self.session = session
+        if let session {
+            self.session = session
+        } else {
+            let configuration = URLSessionConfiguration.ephemeral
+            configuration.requestCachePolicy = .reloadIgnoringLocalAndRemoteCacheData
+            configuration.urlCache = nil
+            self.session = URLSession(configuration: configuration)
+        }
     }
 
     static var currentVersionString: String {
@@ -127,7 +134,9 @@ final class GitHubUpdater {
 
     private func fetchLatestRelease(currentVersion: String) async throws -> GitHubRelease {
         var request = URLRequest(url: apiURL)
+        request.cachePolicy = .reloadIgnoringLocalAndRemoteCacheData
         request.setValue("application/vnd.github+json", forHTTPHeaderField: "Accept")
+        request.setValue("no-cache", forHTTPHeaderField: "Cache-Control")
         request.setValue("DragShelf/\(currentVersion)", forHTTPHeaderField: "User-Agent")
         let (data, response) = try await session.data(for: request)
         guard let http = response as? HTTPURLResponse, (200..<300).contains(http.statusCode) else {
@@ -135,7 +144,9 @@ final class GitHubUpdater {
             throw NSError(domain: "DragShelf.Updater", code: status,
                           userInfo: [NSLocalizedDescriptionKey: "GitHub API HTTP \(status)"])
         }
-        return try JSONDecoder().decode(GitHubRelease.self, from: data)
+        let release = try JSONDecoder().decode(GitHubRelease.self, from: data)
+        log.info("Fetched latest release: \(release.tagName, privacy: .public) (current: \(currentVersion, privacy: .public))")
+        return release
     }
 
     private func downloadData(from url: URL) async throws -> Data {
