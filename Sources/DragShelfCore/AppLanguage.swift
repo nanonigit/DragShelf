@@ -105,6 +105,41 @@ public enum AppText: CaseIterable {
     case openReleasePage
     case productSubtitle
     case aboutApp
+    case verticalLayout
+    case horizontalLayout
+    case shelfLayout
+    case itemSize
+    case sizeSmall
+    case sizeMedium
+    case sizeLarge
+    case maxShelfSize
+    case showThumbnails
+    case showFilenames
+    case autoExpand
+    case autoShrink
+    case enableAnimations
+    case compactWhenIdle
+    case compactIdleDelay
+    case alwaysOnTop
+    case addHere
+    case addShort
+    case releaseToAdd
+    case releaseToAddCount
+    case addedSuccess
+    case unsupportedDrop
+    case dragToTakeOut
+    case dragAll
+    case countBadge
+    case switchToVertical
+    case switchToHorizontal
+    case selectAll
+    case clearShelf
+    case undoRemove
+    case revealInFinder
+    case copyPath
+    case quickLookPreview
+    case moreActions
+    case toggleLayout
 
     public func text(in language: AppLanguage) -> String {
         let translations: (english: String, japanese: String)
@@ -190,6 +225,41 @@ public enum AppText: CaseIterable {
         case .openReleasePage: translations = ("Open GitHub Releases", "GitHub Releases を開く")
         case .productSubtitle: translations = ("Temporary File Shelf", "一時ファイル置き場")
         case .aboutApp: translations = ("About DragShelf", "DragShelf について")
+        case .verticalLayout: translations = ("Vertical List", "縦型リスト")
+        case .horizontalLayout: translations = ("Horizontal Icons", "横型アイコン")
+        case .shelfLayout: translations = ("Shelf Layout", "棚のレイアウト")
+        case .itemSize: translations = ("Item Size", "表示サイズ")
+        case .sizeSmall: translations = ("Small", "小")
+        case .sizeMedium: translations = ("Medium", "中")
+        case .sizeLarge: translations = ("Large", "大")
+        case .maxShelfSize: translations = ("Maximum Size", "棚の最大サイズ")
+        case .showThumbnails: translations = ("Show Thumbnails", "サムネイル表示")
+        case .showFilenames: translations = ("Show Filenames", "ファイル名表示")
+        case .autoExpand: translations = ("Auto Expand", "自動拡張")
+        case .autoShrink: translations = ("Auto Shrink", "自動縮小")
+        case .enableAnimations: translations = ("Animations", "アニメーション")
+        case .compactWhenIdle: translations = ("Compact When Idle", "未使用時のコンパクト表示")
+        case .compactIdleDelay: translations = ("Shrink Delay", "縮小までの時間")
+        case .alwaysOnTop: translations = ("Always on Top", "常に手前に表示")
+        case .addHere: translations = ("Add Here", "ここに追加")
+        case .addShort: translations = ("Add", "追加")
+        case .releaseToAdd: translations = ("Release to Add", "離して追加")
+        case .releaseToAddCount: translations = ("Release to Add %d Items", "離して%d件を追加")
+        case .addedSuccess: translations = ("Added", "追加しました")
+        case .unsupportedDrop: translations = ("Only files can be added", "ファイルのみ追加できます")
+        case .dragToTakeOut: translations = ("Drag to move out", "ドラッグで取り出す")
+        case .dragAll: translations = ("Drag All", "まとめてドラッグ")
+        case .countBadge: translations = ("%d items", "%d件")
+        case .switchToVertical: translations = ("Switch to Vertical", "縦型に変更")
+        case .switchToHorizontal: translations = ("Switch to Horizontal", "横型に変更")
+        case .selectAll: translations = ("Select All", "すべて選択")
+        case .clearShelf: translations = ("Remove All from Shelf", "すべて棚から取り除く")
+        case .undoRemove: translations = ("Undo", "取り消し")
+        case .revealInFinder: translations = ("Reveal in Finder", "Finder で表示")
+        case .copyPath: translations = ("Copy File Path", "ファイルパスをコピー")
+        case .quickLookPreview: translations = ("Quick Look", "クイックルック")
+        case .moreActions: translations = ("More Actions", "メニュー")
+        case .toggleLayout: translations = ("Toggle Layout", "表示切替")
         }
         return language == .english ? translations.english : translations.japanese
     }

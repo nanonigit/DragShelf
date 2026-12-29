@@ -15,6 +15,7 @@ final class ShelfManagementWindow: NSObject, NSTableViewDataSource, NSTableViewD
 
     private let model: ShelfModel
     private let previews: FilePreviewStore
+    private var currentSettings: ShelfSettings
     let window: NSWindow
     private let table = NSTableView()
     private let tabs = NSTabView(frame: NSRect(x: 0, y: 0, width: 600, height: 700))
@@ -24,11 +25,33 @@ final class ShelfManagementWindow: NSObject, NSTableViewDataSource, NSTableViewD
     private var localizedLabels: [(NSTextField, AppText)] = []
     private let countLabel = NSTextField(labelWithString: "")
     private let emptyLabel = NSTextField(labelWithString: L(.emptyFiles))
-    private let displayControl = NSSegmentedControl(labels: [L(.list), L(.icons)],
-                                                    trackingMode: .selectOne, target: nil, action: nil)
+
+    // Layout & Appearance controls
+    private let verticalLayoutRadio = NSButton(radioButtonWithTitle: L(.verticalLayout), target: nil, action: nil)
+    private let horizontalLayoutRadio = NSButton(radioButtonWithTitle: L(.horizontalLayout), target: nil, action: nil)
+    private let verticalPreview = ShelfLayoutPreviewView(mode: .list)
+    private let horizontalPreview = ShelfLayoutPreviewView(mode: .icons)
     private var placementButtons: [ShelfPlacement: NSButton] = [:]
+    private let itemSizeControl = NSSegmentedControl(labels: [L(.sizeSmall), L(.sizeMedium), L(.sizeLarge)],
+                                                     trackingMode: .selectOne, target: nil, action: nil)
+    private let maxSizeControl = NSSegmentedControl(
+        labels: ShelfSettings.supportedMaxSizePercents.map { "\($0)%" },
+        trackingMode: .selectOne, target: nil, action: nil
+    )
     private let transparencySlider = NSSlider(value: 0, minValue: 0, maxValue: 60,
                                               target: nil, action: nil)
+    private let showThumbnailsCheckbox = NSButton(checkboxWithTitle: L(.showThumbnails), target: nil, action: nil)
+    private let showFilenamesCheckbox = NSButton(checkboxWithTitle: L(.showFilenames), target: nil, action: nil)
+    private let autoExpandCheckbox = NSButton(checkboxWithTitle: L(.autoExpand), target: nil, action: nil)
+    private let autoShrinkCheckbox = NSButton(checkboxWithTitle: L(.autoShrink), target: nil, action: nil)
+    private let animationsCheckbox = NSButton(checkboxWithTitle: L(.enableAnimations), target: nil, action: nil)
+    private let compactIdleCheckbox = NSButton(checkboxWithTitle: L(.compactWhenIdle), target: nil, action: nil)
+    private let compactDelayControl = NSSegmentedControl(
+        labels: ShelfSettings.supportedCompactDelays.map { "\($0)s" },
+        trackingMode: .selectOne, target: nil, action: nil
+    )
+    private let alwaysOnTopCheckbox = NSButton(checkboxWithTitle: L(.alwaysOnTop), target: nil, action: nil)
+
     private let historyControl = NSSegmentedControl(labels: ShelfHistoryStore.supportedLimits.map { String($0) },
                                                     trackingMode: .selectOne, target: nil, action: nil)
     private let loginCheckbox = NSButton(checkboxWithTitle: L(.enable), target: nil, action: nil)
@@ -44,6 +67,7 @@ final class ShelfManagementWindow: NSObject, NSTableViewDataSource, NSTableViewD
     private let permissionHelpButton = NSButton(title: L(.permissionHelpTitle), target: nil, action: nil)
     private let detectionLabel = NSTextField(labelWithString: "")
 
+    var onSettingsChange: ((ShelfSettings) -> Void)?
     var onDisplayModeChange: ((ShelfDisplayMode) -> Void)?
     var onLanguageChange: ((AppLanguage) -> Void)?
     var onPlacementChange: ((ShelfPlacement) -> Void)?
@@ -57,11 +81,17 @@ final class ShelfManagementWindow: NSObject, NSTableViewDataSource, NSTableViewD
     var onOpenAbout: (() -> Void)?
     var systemStatusProvider: (() -> SystemStatus)?
 
-    init(model: ShelfModel, previews: FilePreviewStore, displayMode: ShelfDisplayMode,
-         placement: ShelfPlacement, transparencyPercent: Double) {
+    convenience init(model: ShelfModel, previews: FilePreviewStore, displayMode: ShelfDisplayMode,
+                     placement: ShelfPlacement, transparencyPercent: Double) {
+        let settings = ShelfSettings(displayMode: displayMode, placement: placement, transparencyPercent: transparencyPercent)
+        self.init(model: model, previews: previews, settings: settings)
+    }
+
+    init(model: ShelfModel, previews: FilePreviewStore, settings: ShelfSettings) {
         self.model = model
         self.previews = previews
-        window = NSWindow(contentRect: NSRect(x: 0, y: 0, width: 620, height: 740),
+        self.currentSettings = settings
+        window = NSWindow(contentRect: NSRect(x: 0, y: 0, width: 640, height: 760),
                           styleMask: [.titled, .closable, .miniaturizable, .resizable],
                           backing: .buffered, defer: false)
         super.init()
@@ -98,8 +128,7 @@ final class ShelfManagementWindow: NSObject, NSTableViewDataSource, NSTableViewD
         tabs.addTabViewItem(filesTab)
         tabs.selectTabViewItem(settingsTab)
 
-        refresh(displayMode: displayMode, placement: placement,
-                transparencyPercent: transparencyPercent)
+        refresh(settings: settings)
         refreshLanguage()
     }
 
@@ -162,13 +191,38 @@ final class ShelfManagementWindow: NSObject, NSTableViewDataSource, NSTableViewD
         languagePopup.target = self
         languagePopup.action = #selector(changeLanguage(_:))
 
-        displayControl.target = self
-        displayControl.action = #selector(changeDisplayMode(_:))
-        displayControl.setAccessibilityIdentifier("shelfDisplayMode")
+        verticalLayoutRadio.target = self
+        verticalLayoutRadio.action = #selector(changeLayoutMode(_:))
+        verticalLayoutRadio.tag = 0
+        verticalLayoutRadio.setAccessibilityIdentifier("layout.vertical")
+        horizontalLayoutRadio.target = self
+        horizontalLayoutRadio.action = #selector(changeLayoutMode(_:))
+        horizontalLayoutRadio.tag = 1
+        horizontalLayoutRadio.setAccessibilityIdentifier("layout.horizontal")
+
+        let layoutPicker = makeLayoutPicker()
         let placementControl = makePlacementControl()
+
+        itemSizeControl.target = self
+        itemSizeControl.action = #selector(changeItemSize(_:))
+        itemSizeControl.setAccessibilityIdentifier("shelfItemSize")
+
+        maxSizeControl.target = self
+        maxSizeControl.action = #selector(changeMaxSize(_:))
+        maxSizeControl.setAccessibilityIdentifier("shelfMaxSize")
+
         transparencySlider.target = self
         transparencySlider.action = #selector(changeTransparency(_:))
         transparencySlider.toolTip = L(.transparencyHelp)
+
+        for checkbox in [showThumbnailsCheckbox, showFilenamesCheckbox, autoExpandCheckbox,
+                         autoShrinkCheckbox, animationsCheckbox, compactIdleCheckbox, alwaysOnTopCheckbox] {
+            checkbox.target = self
+            checkbox.action = #selector(changeBehaviorOption(_:))
+        }
+        compactDelayControl.target = self
+        compactDelayControl.action = #selector(changeCompactDelay(_:))
+
         historyControl.target = self
         historyControl.action = #selector(changeHistoryLimit(_:))
         loginCheckbox.target = self
@@ -186,6 +240,17 @@ final class ShelfManagementWindow: NSObject, NSTableViewDataSource, NSTableViewD
         permissionHelpButton.target = self
         permissionHelpButton.action = #selector(showPermissionHelp(_:))
 
+        let appearance = addSection(.shelfAppearance, to: stack)
+        addRow(.shelfLayout, control: layoutPicker, to: appearance)
+        addRow(.placement, control: placementControl, to: appearance)
+        addRow(.itemSize, control: itemSizeControl, to: appearance)
+        addRow(.maxShelfSize, control: maxSizeControl, to: appearance)
+        addRow(.transparency, control: transparencySlider, to: appearance)
+
+        let toggleGrid = makeBehaviorToggles()
+        addRow(nil, control: toggleGrid, to: appearance)
+        addRow(.compactIdleDelay, control: compactDelayControl, to: appearance)
+
         let general = addSection(.general, to: stack)
         addRow(.language, control: languagePopup, to: general)
         addRow(.menuBarIcon, control: menuBarCheckbox, to: general)
@@ -199,11 +264,6 @@ final class ShelfManagementWindow: NSObject, NSTableViewDataSource, NSTableViewD
         addRow(.update, control: updateControls, to: general)
         addNote(updateStatusLabel, to: general)
         addNote(presenceNote, to: general)
-
-        let appearance = addSection(.shelfAppearance, to: stack)
-        addRow(.displayMode, control: displayControl, to: appearance)
-        addRow(.placement, control: placementControl, to: appearance)
-        addRow(.transparency, control: transparencySlider, to: appearance)
 
         let history = addSection(.history, to: stack)
         addRow(.maximumItems, control: historyControl, to: history)
@@ -230,6 +290,50 @@ final class ShelfManagementWindow: NSObject, NSTableViewDataSource, NSTableViewD
             content.widthAnchor.constraint(equalTo: scroll.contentView.widthAnchor),
         ])
         return scroll
+    }
+
+    private func makeLayoutPicker() -> NSView {
+        verticalPreview.translatesAutoresizingMaskIntoConstraints = false
+        horizontalPreview.translatesAutoresizingMaskIntoConstraints = false
+        NSLayoutConstraint.activate([
+            verticalPreview.widthAnchor.constraint(equalToConstant: 120),
+            verticalPreview.heightAnchor.constraint(equalToConstant: 64),
+            horizontalPreview.widthAnchor.constraint(equalToConstant: 120),
+            horizontalPreview.heightAnchor.constraint(equalToConstant: 64),
+        ])
+        let verticalCol = NSStackView(views: [verticalPreview, verticalLayoutRadio])
+        verticalCol.orientation = .vertical
+        verticalCol.alignment = .leading
+        verticalCol.spacing = 6
+
+        let horizontalCol = NSStackView(views: [horizontalPreview, horizontalLayoutRadio])
+        horizontalCol.orientation = .vertical
+        horizontalCol.alignment = .leading
+        horizontalCol.spacing = 6
+
+        let row = NSStackView(views: [verticalCol, horizontalCol])
+        row.orientation = .horizontal
+        row.alignment = .top
+        row.spacing = 20
+        return row
+    }
+
+    private func makeBehaviorToggles() -> NSView {
+        let col1 = NSStackView(views: [showThumbnailsCheckbox, autoExpandCheckbox, animationsCheckbox, alwaysOnTopCheckbox])
+        col1.orientation = .vertical
+        col1.alignment = .leading
+        col1.spacing = 6
+
+        let col2 = NSStackView(views: [showFilenamesCheckbox, autoShrinkCheckbox, compactIdleCheckbox])
+        col2.orientation = .vertical
+        col2.alignment = .leading
+        col2.spacing = 6
+
+        let row = NSStackView(views: [col1, col2])
+        row.orientation = .horizontal
+        row.alignment = .top
+        row.spacing = 20
+        return row
     }
 
     private func addHeading(_ key: AppText, to stack: NSStackView) {
@@ -263,7 +367,6 @@ final class ShelfManagementWindow: NSObject, NSTableViewDataSource, NSTableViewD
             section.bottomAnchor.constraint(equalTo: box.bottomAnchor, constant: -12),
         ])
         addHeading(key, to: section)
-        // The heading supplies the localized accessibility text without a stale box title.
         box.setAccessibilityElement(false)
         return section
     }
@@ -306,9 +409,18 @@ final class ShelfManagementWindow: NSObject, NSTableViewDataSource, NSTableViewD
         languagePopup.selectItem(at: AppLanguage.allCases.firstIndex(of: AppLanguage.restored(from: .standard)) ?? 0)
         languagePopup.setAccessibilityLabel("Language / 言語")
         for (label, key) in localizedLabels { label.stringValue = L(key) }
-        displayControl.setLabel(L(.list), forSegment: 0)
-        displayControl.setLabel(L(.icons), forSegment: 1)
-        displayControl.setAccessibilityLabel(L(.displayMode))
+        verticalLayoutRadio.title = L(.verticalLayout)
+        horizontalLayoutRadio.title = L(.horizontalLayout)
+        itemSizeControl.setLabel(L(.sizeSmall), forSegment: 0)
+        itemSizeControl.setLabel(L(.sizeMedium), forSegment: 1)
+        itemSizeControl.setLabel(L(.sizeLarge), forSegment: 2)
+        showThumbnailsCheckbox.title = L(.showThumbnails)
+        showFilenamesCheckbox.title = L(.showFilenames)
+        autoExpandCheckbox.title = L(.autoExpand)
+        autoShrinkCheckbox.title = L(.autoShrink)
+        animationsCheckbox.title = L(.enableAnimations)
+        compactIdleCheckbox.title = L(.compactWhenIdle)
+        alwaysOnTopCheckbox.title = L(.alwaysOnTop)
         for placement in ShelfPlacement.allCases {
             placementButtons[placement]?.title = L(Self.placementTextKey(for: placement))
         }
@@ -429,11 +541,35 @@ final class ShelfManagementWindow: NSObject, NSTableViewDataSource, NSTableViewD
 
     func refresh(displayMode: ShelfDisplayMode, placement: ShelfPlacement,
                  transparencyPercent: Double) {
-        displayControl.selectedSegment = displayMode == .list ? 0 : 1
+        var next = currentSettings
+        next.displayMode = displayMode
+        next.placement = placement
+        next.transparencyPercent = transparencyPercent
+        refresh(settings: next)
+    }
+
+    func refresh(settings: ShelfSettings) {
+        currentSettings = settings
+        verticalLayoutRadio.state = settings.displayMode == .list ? .on : .off
+        horizontalLayoutRadio.state = settings.displayMode == .icons ? .on : .off
+        verticalPreview.isSelected = settings.displayMode == .list
+        horizontalPreview.isSelected = settings.displayMode == .icons
+
         for (candidate, button) in placementButtons {
-            button.state = candidate == placement ? .on : .off
+            button.state = candidate == settings.placement ? .on : .off
         }
-        transparencySlider.doubleValue = transparencyPercent
+        itemSizeControl.selectedSegment = ShelfItemSize.allCases.firstIndex(of: settings.itemSize) ?? 1
+        maxSizeControl.selectedSegment = ShelfSettings.supportedMaxSizePercents.firstIndex(of: settings.maxSizePercent) ?? 2
+        transparencySlider.doubleValue = settings.transparencyPercent
+        showThumbnailsCheckbox.state = settings.showThumbnails ? .on : .off
+        showFilenamesCheckbox.state = settings.showFilenames ? .on : .off
+        autoExpandCheckbox.state = settings.autoExpand ? .on : .off
+        autoShrinkCheckbox.state = settings.autoShrink ? .on : .off
+        animationsCheckbox.state = settings.animationsEnabled ? .on : .off
+        compactIdleCheckbox.state = settings.compactWhenIdle ? .on : .off
+        compactDelayControl.selectedSegment = ShelfSettings.supportedCompactDelays.firstIndex(of: settings.compactIdleDelaySeconds) ?? 1
+        compactDelayControl.isEnabled = settings.compactWhenIdle
+        alwaysOnTopCheckbox.state = settings.alwaysOnTop ? .on : .off
         historyControl.selectedSegment = ShelfHistoryStore.supportedLimits.firstIndex(of: model.maximumItems) ?? 2
         refreshFiles()
     }
@@ -500,26 +636,69 @@ final class ShelfManagementWindow: NSObject, NSTableViewDataSource, NSTableViewD
         return cell
     }
 
+    private func emitSettingsChange() {
+        onSettingsChange?(currentSettings)
+    }
+
     @objc private func removeFile(_ sender: NSButton) { model.remove(at: sender.tag) }
     @objc private func changeLanguage(_ sender: NSPopUpButton) {
         guard AppLanguage.allCases.indices.contains(sender.indexOfSelectedItem) else { return }
         let language = AppLanguage.allCases[sender.indexOfSelectedItem]
-        // Do not mutate other popup menus inside AppKit's menu-tracking action.
         DispatchQueue.main.async { [weak self] in self?.onLanguageChange?(language) }
     }
-    @objc private func changeDisplayMode(_ sender: NSSegmentedControl) {
-        onDisplayModeChange?(sender.selectedSegment == 0 ? .list : .icons)
+    @objc private func changeLayoutMode(_ sender: NSButton) {
+        let mode: ShelfDisplayMode = sender.tag == 0 ? .list : .icons
+        currentSettings.displayMode = mode
+        verticalLayoutRadio.state = mode == .list ? .on : .off
+        horizontalLayoutRadio.state = mode == .icons ? .on : .off
+        verticalPreview.isSelected = mode == .list
+        horizontalPreview.isSelected = mode == .icons
+        onDisplayModeChange?(mode)
+        emitSettingsChange()
     }
     @objc private func changePlacement(_ sender: NSButton) {
         let values = ShelfPlacement.allCases
         guard values.indices.contains(sender.tag) else { return }
         let selected = values[sender.tag]
+        currentSettings.placement = selected
         for (candidate, button) in placementButtons {
             button.state = candidate == selected ? .on : .off
         }
         onPlacementChange?(selected)
     }
-    @objc private func changeTransparency(_ sender: NSSlider) { onTransparencyChange?(sender.doubleValue) }
+    @objc private func changeItemSize(_ sender: NSSegmentedControl) {
+        let sizes = ShelfItemSize.allCases
+        guard sizes.indices.contains(sender.selectedSegment) else { return }
+        currentSettings.itemSize = sizes[sender.selectedSegment]
+        emitSettingsChange()
+    }
+    @objc private func changeMaxSize(_ sender: NSSegmentedControl) {
+        let percents = ShelfSettings.supportedMaxSizePercents
+        guard percents.indices.contains(sender.selectedSegment) else { return }
+        currentSettings.maxSizePercent = percents[sender.selectedSegment]
+        emitSettingsChange()
+    }
+    @objc private func changeTransparency(_ sender: NSSlider) {
+        currentSettings.transparencyPercent = sender.doubleValue
+        onTransparencyChange?(sender.doubleValue)
+    }
+    @objc private func changeBehaviorOption(_ sender: NSButton) {
+        currentSettings.showThumbnails = showThumbnailsCheckbox.state == .on
+        currentSettings.showFilenames = showFilenamesCheckbox.state == .on
+        currentSettings.autoExpand = autoExpandCheckbox.state == .on
+        currentSettings.autoShrink = autoShrinkCheckbox.state == .on
+        currentSettings.animationsEnabled = animationsCheckbox.state == .on
+        currentSettings.compactWhenIdle = compactIdleCheckbox.state == .on
+        currentSettings.alwaysOnTop = alwaysOnTopCheckbox.state == .on
+        compactDelayControl.isEnabled = currentSettings.compactWhenIdle
+        emitSettingsChange()
+    }
+    @objc private func changeCompactDelay(_ sender: NSSegmentedControl) {
+        let delays = ShelfSettings.supportedCompactDelays
+        guard delays.indices.contains(sender.selectedSegment) else { return }
+        currentSettings.compactIdleDelaySeconds = delays[sender.selectedSegment]
+        emitSettingsChange()
+    }
     @objc private func changeHistoryLimit(_ sender: NSSegmentedControl) {
         let limits = ShelfHistoryStore.supportedLimits
         guard limits.indices.contains(sender.selectedSegment) else { return }
@@ -554,4 +733,92 @@ final class ShelfManagementWindow: NSObject, NSTableViewDataSource, NSTableViewD
 
 private final class SettingsDocumentView: NSView {
     override var isFlipped: Bool { true }
+}
+
+private final class ShelfLayoutPreviewView: NSView {
+    let mode: ShelfDisplayMode
+    var isSelected = false { didSet { needsDisplay = true } }
+    override var isFlipped: Bool { true }
+
+    init(mode: ShelfDisplayMode) {
+        self.mode = mode
+        super.init(frame: .zero)
+    }
+
+    required init?(coder: NSCoder) { fatalError("init(coder:) has not been implemented") }
+
+    override func draw(_ dirtyRect: NSRect) {
+        let accent = NSColor(calibratedRed: 0.96, green: 0.77, blue: 0.24, alpha: 1.0)
+        let card = bounds.insetBy(dx: 1, dy: 1)
+        let bg = NSColor(calibratedRed: 0.13, green: 0.15, blue: 0.22, alpha: 0.95)
+        bg.setFill()
+        let path = NSBezierPath(roundedRect: card, xRadius: 8, yRadius: 8)
+        path.fill()
+
+        (isSelected ? accent : NSColor.white.withAlphaComponent(0.22)).setStroke()
+        path.lineWidth = isSelected ? 1.6 : 1
+        path.stroke()
+
+        // Mini header dot + bar
+        accent.setFill()
+        NSBezierPath(roundedRect: NSRect(x: 7, y: 6, width: 6, height: 6), xRadius: 2, yRadius: 2).fill()
+        NSColor.white.withAlphaComponent(0.35).setFill()
+        NSBezierPath(roundedRect: NSRect(x: 16, y: 7, width: 28, height: 4), xRadius: 2, yRadius: 2).fill()
+
+        switch mode {
+        case .list:
+            // Stacked rows growing upward + golden bottom drop box + upward arrow
+            for i in 0..<2 {
+                let y = CGFloat(17 + i * 13)
+                NSColor.white.withAlphaComponent(0.20).setFill()
+                NSBezierPath(roundedRect: NSRect(x: 8, y: y, width: 10, height: 9), xRadius: 2, yRadius: 2).fill()
+                NSColor.white.withAlphaComponent(0.42).setFill()
+                NSBezierPath(roundedRect: NSRect(x: 22, y: y + 2, width: 52, height: 4), xRadius: 2, yRadius: 2).fill()
+            }
+            let dropRect = NSRect(x: 8, y: 45, width: 70, height: 12)
+            accent.withAlphaComponent(0.22).setFill()
+            let dropPath = NSBezierPath(roundedRect: dropRect, xRadius: 4, yRadius: 4)
+            dropPath.fill()
+            accent.setStroke()
+            dropPath.setLineDash([3, 2], count: 2, phase: 0)
+            dropPath.lineWidth = 1
+            dropPath.stroke()
+            drawArrow(from: NSPoint(x: 98, y: 50), to: NSPoint(x: 98, y: 20), color: accent)
+
+        case .icons:
+            // Left golden drop box + horizontal tiles + rightward arrow
+            let dropRect = NSRect(x: 8, y: 18, width: 20, height: 30)
+            accent.withAlphaComponent(0.22).setFill()
+            let dropPath = NSBezierPath(roundedRect: dropRect, xRadius: 4, yRadius: 4)
+            dropPath.fill()
+            accent.setStroke()
+            dropPath.setLineDash([3, 2], count: 2, phase: 0)
+            dropPath.lineWidth = 1
+            dropPath.stroke()
+
+            for i in 0..<3 {
+                let x = CGFloat(33 + i * 24)
+                NSColor.white.withAlphaComponent(0.24).setFill()
+                NSBezierPath(roundedRect: NSRect(x: x, y: 18, width: 18, height: 18), xRadius: 3, yRadius: 3).fill()
+                NSColor.white.withAlphaComponent(0.42).setFill()
+                NSBezierPath(roundedRect: NSRect(x: x + 2, y: 40, width: 14, height: 3), xRadius: 1.5, yRadius: 1.5).fill()
+            }
+            drawArrow(from: NSPoint(x: 34, y: 54), to: NSPoint(x: 106, y: 54), color: accent)
+        }
+    }
+
+    private func drawArrow(from start: NSPoint, to end: NSPoint, color: NSColor) {
+        let line = NSBezierPath()
+        line.move(to: start)
+        line.line(to: end)
+        let angle = atan2(end.y - start.y, end.x - start.x)
+        let head: CGFloat = 5
+        line.move(to: end)
+        line.line(to: NSPoint(x: end.x - head * cos(angle - .pi / 6), y: end.y - head * sin(angle - .pi / 6)))
+        line.move(to: end)
+        line.line(to: NSPoint(x: end.x - head * cos(angle + .pi / 6), y: end.y - head * sin(angle + .pi / 6)))
+        color.setStroke()
+        line.lineWidth = 1.4
+        line.stroke()
+    }
 }

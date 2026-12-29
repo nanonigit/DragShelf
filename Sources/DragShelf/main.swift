@@ -99,6 +99,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         shelf.onDockVisibilityChange = { [weak self] in self?.setDockVisibility($0) }
         shelf.onOpenInputSettings = { [weak self] in self?.requestInputAccess() }
         shelf.onOpenAbout = { [weak self] in self?.openAbout() }
+        shelf.onQuit = { [weak self] in self?.quit() }
         shelf.onCheckForUpdates = { [weak self] in
             guard let self else { return }
             self.updater.checkForUpdates(presentingWindow: self.shelf.managementWindow)
@@ -204,7 +205,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
             pendingHide?.cancel()
             log.info("Supported external drag detected; showing shelf")
             shelf.show(near: point)
+            shelf.setApproachingDrag(true)
         case .end:
+            shelf.setApproachingDrag(false)
             let work = DispatchWorkItem { [weak self] in self?.shelf.hideIfEmpty() }
             pendingHide = work
             DispatchQueue.main.asyncAfter(deadline: .now() + 0.2, execute: work)

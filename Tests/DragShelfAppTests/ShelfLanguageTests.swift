@@ -38,9 +38,13 @@ final class ShelfLanguageTests: XCTestCase {
         let tabs = try XCTUnwrap(views.compactMap { $0 as? NSTabView }.first)
         let popups = views.compactMap { $0 as? NSPopUpButton }
         let language = try XCTUnwrap(popups.first { $0.itemTitles == ["English", "日本語"] })
-        let displayControl = try XCTUnwrap(
-            views.compactMap { $0 as? NSSegmentedControl }
-                .first { $0.accessibilityIdentifier() == "shelfDisplayMode" }
+        let verticalLayout = try XCTUnwrap(
+            views.compactMap { $0 as? NSButton }
+                .first { $0.accessibilityIdentifier() == "layout.vertical" }
+        )
+        let horizontalLayout = try XCTUnwrap(
+            views.compactMap { $0 as? NSButton }
+                .first { $0.accessibilityIdentifier() == "layout.horizontal" }
         )
         let placementButtons = views.compactMap { $0 as? NSButton }
             .filter { $0.accessibilityIdentifier().hasPrefix("placement.") }
@@ -55,9 +59,10 @@ final class ShelfLanguageTests: XCTestCase {
         let slider = try XCTUnwrap(views.compactMap { $0 as? NSSlider }.first)
         let historyControl = try XCTUnwrap(
             views.compactMap { $0 as? NSSegmentedControl }
-                .first { $0 !== displayControl }
+                .first { $0.segmentCount == ShelfHistoryStore.supportedLimits.count && $0.label(forSegment: 0) == "5" }
         )
-        XCTAssertEqual(displayControl.selectedSegment, 0)
+        XCTAssertEqual(verticalLayout.state, .on)
+        XCTAssertEqual(horizontalLayout.state, .off)
         XCTAssertEqual(placementButtons.count, ShelfPlacement.allCases.count)
         XCTAssertEqual(placementButtons.first { $0.accessibilityIdentifier() == "placement.leftBottom" }?.state, .on)
         XCTAssertEqual(historyControl.selectedSegment, 1)
@@ -81,9 +86,9 @@ final class ShelfLanguageTests: XCTestCase {
             XCTAssertTrue(identityButton.accessibilityLabel()?.contains(L(.aboutApp)) == true)
             XCTAssertEqual(tabs.tabViewItems.map(\.label), expectedTabs)
             XCTAssertEqual(tabs.indexOfTabViewItem(tabs.selectedTabViewItem!), 1)
-            XCTAssertEqual(displayControl.selectedSegment, 0)
-            XCTAssertEqual(displayControl.label(forSegment: 0), L(.list))
-            XCTAssertEqual(displayControl.label(forSegment: 1), L(.icons))
+            XCTAssertEqual(verticalLayout.state, .on)
+            XCTAssertEqual(verticalLayout.title, L(.verticalLayout))
+            XCTAssertEqual(horizontalLayout.title, L(.horizontalLayout))
             XCTAssertEqual(placementButtons.first { $0.accessibilityIdentifier() == "placement.leftBottom" }?.state, .on)
             XCTAssertEqual(placementButtons.first { $0.accessibilityIdentifier() == "placement.leftBottom" }?.title, L(.leftBottom))
             XCTAssertEqual(placementButtons.first { $0.accessibilityIdentifier() == "placement.rightBottom" }?.title, L(.rightBottom))

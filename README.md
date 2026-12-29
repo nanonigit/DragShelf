@@ -36,9 +36,11 @@ If the shelf does not appear automatically, you can show it manually from the me
 
 ### Features
 
-- **A shelf that appears during a file drag.** Choose any of the four screen corners or a position near the dragged file.
-- **Files you can recognize at a glance.** Switch between list and icon views, with filenames, thumbnails where available, and file-icon fallbacks.
-- **Quick Look without opening another app.** Click an item's thumbnail or name, keep the pointer over it, and press **Space**. Press Space again or **Esc** to close.
+- **Adaptive vertical & horizontal floating shelf.** Choose between **Vertical List** (expands upward/downward) and **Horizontal Icons** (expands right/left) based on your screen corner, keeping the anchor corner and drop area fixed while resizing.
+- **Whole-shelf drop target.** Drop files anywhere on the open shelf; while dragging external files, the entire shelf highlights as an active drop target.
+- **Files you can recognize at a glance.** Supports image/PDF thumbnails, native macOS file & folder icons, customizable item sizes (Small / Medium / Large), maximum shelf size (30–90%), and middle-truncated filenames preserving extensions.
+- **Multi-select, batch drag, reorder & Undo.** Use `⌘`-click, `Shift`-click, or `⌘A` to select multiple files, drag selected or all files out at once, reorder items inside the shelf, press `Delete` to remove, and `⌘Z` to undo.
+- **Quick Look & Compact Idle mode.** Press **Space** for Quick Look, or enable **Compact When Idle** to shrink the shelf into a compact pill (`[Icon] N items`) when unused.
 - **A shelf that remembers its contents.** File references survive an app restart. Choose a limit of 5, 10, 25, 50, or 100 entries (default: 25); the oldest references leave the shelf when the limit is exceeded.
 - **Safe removal.** Each × removes only the shelf entry, never the original file. Removing the last entry hides the shelf.
 - **An unobtrusive place on your desktop.** Adjust transparency from 0–60%. The shelf stays in front while it holds files.
@@ -130,9 +132,11 @@ ChatGPT や Claude、Cursor などの AI ツールを日常的に使うように
 
 ### 主な機能
 
-- **ドラッグ中に現れる棚。** 表示位置は画面の四隅、またはドラッグ中のファイルの近くから選べます。
-- **置いたファイルを見分けやすく。** リスト／アイコン表示で名前を確認でき、生成可能な場合はサムネイル、それ以外はファイルのアイコンを表示します。
-- **別のアプリを開かずにプレビュー。** サムネイルや名前をクリックし、カーソルをその上に置いて **スペースキー** を押すとクイックルックで確認できます。もう一度スペースキー、または **Esc** で閉じます。
+- **縦型・横型に自動拡張するフローティング棚。** 設置した画面の角に合わせて、縦型リスト（上／下方向へ拡張）と横型アイコン（右／左方向へ拡張）を切り替えられます。拡張時も設置角とドロップエリアの位置は固定されます。
+- **棚全体でドロップ受け入れ。** 開いている棚のどこにドロップしてもファイルを追加でき、ファイルドラッグ中は棚全体がアクティブなドロップ領域として強調表示されます。
+- **置いたファイルを見分けやすく。** 画像・PDF のサムネイルと macOS 標準アイコンに対応し、表示サイズ（小／中／大）や棚の最大サイズ（30〜90%）、サムネイル／ファイル名表示をカスタマイズできます。
+- **複数選択・一括ドラッグ・並び替え・Undo。** `⌘`クリック／`Shift`クリック／`⌘A` で複数選択し、まとめてドラッグ・棚内並び替え・`Delete` での取り除き・`⌘Z` での取り消しが可能です。
+- **Quick Look とコンパクト表示。** `Space` キーでのクイックルック、および未使用時に `[アイコン] N件` へ自動縮小するコンパクト表示に対応しています。
 - **再起動しても棚の内容を保持。** 保存件数は 5／10／25／50／100 件から選べ、初期値は 25 件です。上限を超えると古い参照から棚を外します。
 - **元ファイルを消さずに片付ける。** × で取り外すのは棚の項目だけです。最後の項目を取り外すと棚が隠れます。
 - **作業に合わせた見た目。** 透明度は 0〜60% で調整でき、ファイルが入っている間は棚が手前に表示されます。

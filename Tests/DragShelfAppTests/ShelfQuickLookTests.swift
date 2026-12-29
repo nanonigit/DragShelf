@@ -13,43 +13,52 @@ final class ShelfQuickLookTests: XCTestCase {
         let model = ShelfModel(history: ShelfHistoryStore(defaults: defaults))
         let file = URL(fileURLWithPath: #filePath)
         model.add([file, file.deletingLastPathComponent()])
-        let view = ShelfDropView(frame: NSRect(x: 0, y: 0, width: 160, height: 220))
+        let frame = mode == .list
+            ? NSRect(x: 0, y: 0, width: 284, height: 220)
+            : NSRect(x: 0, y: 0, width: 320, height: 180)
+        let view = ShelfDropView(frame: frame)
         view.model = model
         view.displayMode = mode
+        view.expansionDirection = mode == .list ? .up : .right
         return view
     }
 
     @MainActor
     func testHoverTargetsInBothModesExcludeControlsAndOutside() async {
-        for mode in ShelfDisplayMode.allCases {
-            let view = makeView(mode: mode)
-            XCTAssertEqual(view.previewURL(at: NSPoint(x: 30, y: 75)), view.model?.files[0])
-            XCTAssertNil(view.previewURL(at: NSPoint(x: 20, y: 20)))
-            XCTAssertNil(view.previewURL(at: NSPoint(x: 2, y: 75)))
-            XCTAssertNil(view.previewURL(at: NSPoint(x: 30, y: 230)))
-            XCTAssertNil(view.previewURL(at: NSPoint(x: 140, y: 65)))
-        }
+        let listView = makeView(mode: .list)
+        XCTAssertEqual(listView.previewURL(at: NSPoint(x: 60, y: 60)), listView.model?.files[0])
+        XCTAssertNil(listView.previewURL(at: NSPoint(x: 20, y: 18))) // header
+        XCTAssertNil(listView.previewURL(at: NSPoint(x: 2, y: 60))) // left edge outside row
+        XCTAssertNil(listView.previewURL(at: NSPoint(x: 60, y: 230))) // outside bounds
+        XCTAssertNil(listView.previewURL(at: NSPoint(x: 262, y: 64))) // remove button
+
+        let iconView = makeView(mode: .icons)
+        XCTAssertEqual(iconView.previewURL(at: NSPoint(x: 110, y: 75)), iconView.model?.files[0])
+        XCTAssertNil(iconView.previewURL(at: NSPoint(x: 20, y: 18))) // header
+        XCTAssertNil(iconView.previewURL(at: NSPoint(x: 30, y: 75))) // left drop strip
+        XCTAssertNil(iconView.previewURL(at: NSPoint(x: 110, y: 190))) // outside bounds
     }
 
     @MainActor
     func testScrollAndMutationResolveCurrentFileInsteadOfStaleIndex() async {
-        let view = makeView()
-        // Use the same production scroll-offset setter as scrollWheel.
-        view.scrollContent(by: -148)
-        XCTAssertEqual(view.previewURL(at: NSPoint(x: 30, y: 75)), view.model?.files[1])
+        let view = makeView(mode: .list)
+        // Shrink height so 2 items are scrollable, then scroll to item 1.
+        view.frame = NSRect(x: 0, y: 0, width: 284, height: 148)
+        view.scrollContent(by: -52)
+        XCTAssertEqual(view.previewURL(at: NSPoint(x: 60, y: 60)), view.model?.files[1])
         view.model?.remove(at: 0)
         view.refreshContent()
-        XCTAssertEqual(view.previewURL(at: NSPoint(x: 30, y: 75)), view.model?.files[0])
+        XCTAssertEqual(view.previewURL(at: NSPoint(x: 60, y: 60)), view.model?.files[0])
     }
 
     @MainActor
     func testMissingAndEmptyItemsCannotPreview() async {
-        let view = makeView()
+        let view = makeView(mode: .list)
         view.model?.remove(at: 1)
         view.model?.remove(at: 0)
-        XCTAssertNil(view.previewURL(at: NSPoint(x: 30, y: 75)))
+        XCTAssertNil(view.previewURL(at: NSPoint(x: 60, y: 60)))
         view.model?.add([URL(fileURLWithPath: "/nonexistent/DragShelf-test-\(UUID()).txt")])
-        XCTAssertNil(view.previewURL(at: NSPoint(x: 30, y: 75)))
+        XCTAssertNil(view.previewURL(at: NSPoint(x: 60, y: 60)))
     }
 
     @MainActor
