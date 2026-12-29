@@ -17,7 +17,10 @@ final class ShelfController {
     var onMenuBarVisibilityChange: ((Bool) -> Void)?
     var onDockVisibilityChange: ((Bool) -> Void)?
     var onOpenInputSettings: (() -> Void)?
+    var onCheckForUpdates: (() -> Void)?
     var managementStatusProvider: (() -> ShelfManagementWindow.SystemStatus)?
+    private var updateStatusText = ""
+    private var updateBusy = false
 
     private(set) var displayMode: ShelfDisplayMode {
         didSet { UserDefaults.standard.set(displayMode.rawValue, forKey: "shelfDisplayMode") }
@@ -96,8 +99,9 @@ final class ShelfController {
     }
 
     func setPlacement(_ value: ShelfPlacement) {
-        guard placement != value else { return }
-        placement = value
+        if placement != value {
+            placement = value
+        }
         position(on: lastScreen ?? NSScreen.main)
         management?.refresh(displayMode: displayMode, placement: placement,
                             transparencyPercent: transparencyPercent)
@@ -117,11 +121,21 @@ final class ShelfController {
             newManagement.onMenuBarVisibilityChange = { [weak self] in self?.onMenuBarVisibilityChange?($0) }
             newManagement.onDockVisibilityChange = { [weak self] in self?.onDockVisibilityChange?($0) }
             newManagement.onOpenInputSettings = { [weak self] in self?.onOpenInputSettings?() }
+            newManagement.onCheckForUpdates = { [weak self] in self?.onCheckForUpdates?() }
             newManagement.systemStatusProvider = managementStatusProvider
+            newManagement.setUpdateStatus(updateStatusText, isBusy: updateBusy)
             management = newManagement
         }
         management?.show()
     }
+
+    func setUpdateStatus(_ text: String, isBusy: Bool) {
+        updateStatusText = text
+        updateBusy = isBusy
+        management?.setUpdateStatus(text, isBusy: isBusy)
+    }
+
+    var managementWindow: NSWindow? { management?.window }
 
     func setTransparency(_ percent: Double) {
         transparencyPercent = min(60, max(0, percent))

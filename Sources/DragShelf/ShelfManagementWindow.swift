@@ -22,8 +22,9 @@ final class ShelfManagementWindow: NSObject, NSTableViewDataSource, NSTableViewD
     private var localizedLabels: [(NSTextField, AppText)] = []
     private let countLabel = NSTextField(labelWithString: "")
     private let emptyLabel = NSTextField(labelWithString: L(.emptyFiles))
-    private var displayPopup = NSPopUpButton(frame: .zero, pullsDown: false)
-    private var placementPopup = NSPopUpButton(frame: .zero, pullsDown: false)
+    private let displayControl = NSSegmentedControl(labels: [L(.list), L(.icons)],
+                                                    trackingMode: .selectOne, target: nil, action: nil)
+    private var placementButtons: [ShelfPlacement: NSButton] = [:]
     private let transparencySlider = NSSlider(value: 0, minValue: 0, maxValue: 60,
                                               target: nil, action: nil)
     private let historyControl = NSSegmentedControl(labels: ShelfHistoryStore.supportedLimits.map { String($0) },
@@ -31,6 +32,9 @@ final class ShelfManagementWindow: NSObject, NSTableViewDataSource, NSTableViewD
     private let loginCheckbox = NSButton(checkboxWithTitle: L(.enable), target: nil, action: nil)
     private let menuBarCheckbox = NSButton(checkboxWithTitle: L(.show), target: nil, action: nil)
     private let dockCheckbox = NSButton(checkboxWithTitle: L(.show), target: nil, action: nil)
+    private let versionLabel = NSTextField(labelWithString: "v\(GitHubUpdater.currentVersionString)")
+    private let updateButton = NSButton(title: L(.checkForUpdates), target: nil, action: nil)
+    private let updateStatusLabel = NSTextField(wrappingLabelWithString: "")
     private let presenceNote = NSTextField(wrappingLabelWithString: "")
     private let loginStatusLabel = NSTextField(labelWithString: "")
     private let permissionLabel = NSTextField(labelWithString: "")
@@ -47,6 +51,7 @@ final class ShelfManagementWindow: NSObject, NSTableViewDataSource, NSTableViewD
     var onMenuBarVisibilityChange: ((Bool) -> Void)?
     var onDockVisibilityChange: ((Bool) -> Void)?
     var onOpenInputSettings: (() -> Void)?
+    var onCheckForUpdates: (() -> Void)?
     var systemStatusProvider: (() -> SystemStatus)?
 
     init(model: ShelfModel, previews: FilePreviewStore, displayMode: ShelfDisplayMode,
@@ -148,12 +153,10 @@ final class ShelfManagementWindow: NSObject, NSTableViewDataSource, NSTableViewD
         languagePopup.target = self
         languagePopup.action = #selector(changeLanguage(_:))
 
-        displayPopup.addItems(withTitles: [L(.list), L(.icons)])
-        displayPopup.target = self
-        displayPopup.action = #selector(changeDisplayMode(_:))
-        placementPopup.addItems(withTitles: [L(.leftBottom), L(.leftTop), L(.rightBottom), L(.rightTop), L(.nearDrag)])
-        placementPopup.target = self
-        placementPopup.action = #selector(changePlacement(_:))
+        displayControl.target = self
+        displayControl.action = #selector(changeDisplayMode(_:))
+        displayControl.setAccessibilityIdentifier("shelfDisplayMode")
+        let placementControl = makePlacementControl()
         transparencySlider.target = self
         transparencySlider.action = #selector(changeTransparency(_:))
         transparencySlider.toolTip = L(.transparencyHelp)
@@ -165,6 +168,10 @@ final class ShelfManagementWindow: NSObject, NSTableViewDataSource, NSTableViewD
         menuBarCheckbox.action = #selector(changeMenuBarVisibility(_:))
         dockCheckbox.target = self
         dockCheckbox.action = #selector(changeDockVisibility(_:))
+        updateButton.target = self
+        updateButton.action = #selector(checkForUpdates(_:))
+        updateButton.setAccessibilityIdentifier("checkForUpdates")
+        versionLabel.textColor = .secondaryLabelColor
         permissionButton.target = self
         permissionButton.action = #selector(openInputSettings(_:))
         permissionHelpButton.target = self
@@ -176,11 +183,17 @@ final class ShelfManagementWindow: NSObject, NSTableViewDataSource, NSTableViewD
         addRow(.dockIcon, control: dockCheckbox, to: general)
         addRow(.launchAtLogin, control: loginCheckbox, to: general)
         addNote(loginStatusLabel, to: general)
+        let updateControls = NSStackView(views: [updateButton, versionLabel])
+        updateControls.orientation = .horizontal
+        updateControls.alignment = .centerY
+        updateControls.spacing = 10
+        addRow(.update, control: updateControls, to: general)
+        addNote(updateStatusLabel, to: general)
         addNote(presenceNote, to: general)
 
         let appearance = addSection(.shelfAppearance, to: stack)
-        addRow(.displayMode, control: displayPopup, to: appearance)
-        addRow(.placement, control: placementPopup, to: appearance)
+        addRow(.displayMode, control: displayControl, to: appearance)
+        addRow(.placement, control: placementControl, to: appearance)
         addRow(.transparency, control: transparencySlider, to: appearance)
 
         let history = addSection(.history, to: stack)
@@ -282,12 +295,17 @@ final class ShelfManagementWindow: NSObject, NSTableViewDataSource, NSTableViewD
         languagePopup.selectItem(at: AppLanguage.allCases.firstIndex(of: AppLanguage.restored(from: .standard)) ?? 0)
         languagePopup.setAccessibilityLabel("Language / 言語")
         for (label, key) in localizedLabels { label.stringValue = L(key) }
-        displayPopup = translatedPopup(displayPopup, titles: [AppText.list, .icons].map { L($0) })
-        placementPopup = translatedPopup(placementPopup, titles: [AppText.leftBottom, .leftTop, .rightBottom, .rightTop, .nearDrag].map { L($0) })
+        displayControl.setLabel(L(.list), forSegment: 0)
+        displayControl.setLabel(L(.icons), forSegment: 1)
+        displayControl.setAccessibilityLabel(L(.displayMode))
+        for placement in ShelfPlacement.allCases {
+            placementButtons[placement]?.title = L(Self.placementTextKey(for: placement))
+        }
         historyControl.setAccessibilityLabel(L(.maximumItems))
         loginCheckbox.title = L(.enable)
         menuBarCheckbox.title = L(.show)
         dockCheckbox.title = L(.show)
+        updateButton.title = L(.checkForUpdates)
         emptyLabel.stringValue = L(.emptyFiles)
         permissionButton.title = L(.openInputSettings)
         permissionHelpButton.title = L(.permissionHelpTitle)
@@ -297,26 +315,51 @@ final class ShelfManagementWindow: NSObject, NSTableViewDataSource, NSTableViewD
         refreshSystemStatus()
     }
 
-    private func translatedPopup(_ popup: NSPopUpButton, titles: [String]) -> NSPopUpButton {
-        guard let row = popup.superview as? NSStackView else { return popup }
-        // A live popup's modern renderer can keep the first item's title cached
-        // even when its selection and cell title are correct. Replace only this
-        // control, configuring its selection before attachment; never fire actions.
-        let replacement = NSPopUpButton(frame: popup.frame, pullsDown: false)
-        replacement.addItems(withTitles: titles)
-        replacement.selectItem(at: popup.indexOfSelectedItem)
-        replacement.target = popup.target
-        replacement.action = popup.action
-        row.removeArrangedSubview(popup)
-        popup.removeFromSuperview()
-        row.addArrangedSubview(replacement)
-        return replacement
+    private func makePlacementControl() -> NSView {
+        placementButtons.removeAll()
+        for (index, placement) in ShelfPlacement.allCases.enumerated() {
+            let button = NSButton(radioButtonWithTitle: L(Self.placementTextKey(for: placement)),
+                                  target: self, action: #selector(changePlacement(_:)))
+            button.tag = index
+            button.setAccessibilityIdentifier("placement.\(placement.rawValue)")
+            placementButtons[placement] = button
+        }
+        let topRow = NSStackView(views: [placementButtons[.leftTop]!, placementButtons[.rightTop]!])
+        topRow.orientation = .horizontal
+        topRow.alignment = .centerY
+        topRow.spacing = 16
+        let bottomRow = NSStackView(views: [placementButtons[.leftBottom]!, placementButtons[.rightBottom]!])
+        bottomRow.orientation = .horizontal
+        bottomRow.alignment = .centerY
+        bottomRow.spacing = 16
+        let group = NSStackView(views: [topRow, bottomRow, placementButtons[.nearDrag]!])
+        group.orientation = .vertical
+        group.alignment = .leading
+        group.spacing = 6
+        return group
+    }
+
+    private static func placementTextKey(for placement: ShelfPlacement) -> AppText {
+        switch placement {
+        case .leftBottom: .leftBottom
+        case .leftTop: .leftTop
+        case .rightBottom: .rightBottom
+        case .rightTop: .rightTop
+        case .nearDrag: .nearDrag
+        }
+    }
+
+    func setUpdateStatus(_ text: String, isBusy: Bool) {
+        updateStatusLabel.stringValue = text
+        updateButton.isEnabled = !isBusy
     }
 
     func refresh(displayMode: ShelfDisplayMode, placement: ShelfPlacement,
                  transparencyPercent: Double) {
-        displayPopup.selectItem(at: displayMode == .list ? 0 : 1)
-        placementPopup.selectItem(at: ShelfPlacement.allCases.firstIndex(of: placement) ?? 4)
+        displayControl.selectedSegment = displayMode == .list ? 0 : 1
+        for (candidate, button) in placementButtons {
+            button.state = candidate == placement ? .on : .off
+        }
         transparencySlider.doubleValue = transparencyPercent
         historyControl.selectedSegment = ShelfHistoryStore.supportedLimits.firstIndex(of: model.maximumItems) ?? 2
         refreshFiles()
@@ -391,13 +434,17 @@ final class ShelfManagementWindow: NSObject, NSTableViewDataSource, NSTableViewD
         // Do not mutate other popup menus inside AppKit's menu-tracking action.
         DispatchQueue.main.async { [weak self] in self?.onLanguageChange?(language) }
     }
-    @objc private func changeDisplayMode(_ sender: NSPopUpButton) {
-        onDisplayModeChange?(sender.indexOfSelectedItem == 0 ? .list : .icons)
+    @objc private func changeDisplayMode(_ sender: NSSegmentedControl) {
+        onDisplayModeChange?(sender.selectedSegment == 0 ? .list : .icons)
     }
-    @objc private func changePlacement(_ sender: NSPopUpButton) {
+    @objc private func changePlacement(_ sender: NSButton) {
         let values = ShelfPlacement.allCases
-        guard values.indices.contains(sender.indexOfSelectedItem) else { return }
-        onPlacementChange?(values[sender.indexOfSelectedItem])
+        guard values.indices.contains(sender.tag) else { return }
+        let selected = values[sender.tag]
+        for (candidate, button) in placementButtons {
+            button.state = candidate == selected ? .on : .off
+        }
+        onPlacementChange?(selected)
     }
     @objc private func changeTransparency(_ sender: NSSlider) { onTransparencyChange?(sender.doubleValue) }
     @objc private func changeHistoryLimit(_ sender: NSSegmentedControl) {
@@ -413,6 +460,7 @@ final class ShelfManagementWindow: NSObject, NSTableViewDataSource, NSTableViewD
         onDockVisibilityChange?(sender.state == .on)
     }
     @objc private func openInputSettings(_ sender: NSButton) { onOpenInputSettings?() }
+    @objc private func checkForUpdates(_ sender: NSButton) { onCheckForUpdates?() }
     @objc private func showPermissionHelp(_ sender: NSButton) {
         let alert = NSAlert()
         alert.messageText = L(.inputMonitoring)

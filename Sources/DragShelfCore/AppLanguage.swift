@@ -88,6 +88,21 @@ public enum AppText: CaseIterable {
     case parkedCount
     case historyCount
     case managementCount
+    case update
+    case checkForUpdates
+    case checkingUpdates
+    case updateUpToDate
+    case updateAvailableTitle
+    case updateAvailableMessage
+    case updateAndRestart
+    case cancel
+    case downloadingUpdate
+    case verifyingUpdate
+    case installingUpdate
+    case updateFailed
+    case updateOpenReleasePage
+    case updateOpenReleaseMessage
+    case openReleasePage
 
     public func text(in language: AppLanguage) -> String {
         let translations: (english: String, japanese: String)
@@ -156,6 +171,21 @@ public enum AppText: CaseIterable {
         case .parkedCount: translations = ("Parked: %d items", "一時置き: %d 件")
         case .historyCount: translations = ("%d items", "%d 件")
         case .managementCount: translations = ("Parked: %d / %d items. Use × to remove from the shelf.", "一時置き: %d / %d 件　　× で棚から取り外せます。")
+        case .update: translations = ("Updates", "アップデート")
+        case .checkForUpdates: translations = ("Check for Updates", "アップデートを確認")
+        case .checkingUpdates: translations = ("Checking GitHub Releases...", "GitHub の最新版を確認中...")
+        case .updateUpToDate: translations = ("Up to date (v%@)", "最新バージョンです (v%@)")
+        case .updateAvailableTitle: translations = ("Update Available (v%@)", "新しいバージョンがあります (v%@)")
+        case .updateAvailableMessage: translations = ("DragShelf v%@ is available (current: v%@). Download, verify, and restart to update?", "DragShelf v%@ が公開されています（現在: v%@）。ダウンロード・検証してアプリを更新し、再起動しますか？")
+        case .updateAndRestart: translations = ("Update & Restart", "更新して再起動")
+        case .cancel: translations = ("Cancel", "キャンセル")
+        case .downloadingUpdate: translations = ("Downloading v%@...", "v%@ をダウンロード中...")
+        case .verifyingUpdate: translations = ("Verifying checksum and signature...", "チェックサムと署名を検証中...")
+        case .installingUpdate: translations = ("Installing update and restarting...", "更新をインストールして再起動中...")
+        case .updateFailed: translations = ("Update failed: %@", "アップデートに失敗しました: %@")
+        case .updateOpenReleasePage: translations = ("Opened GitHub Releases for v%@", "v%@ の GitHub Releases を開きました")
+        case .updateOpenReleaseMessage: translations = ("DragShelf is not running from a writable .app bundle. Open the GitHub Releases page to download v%@ manually?", "現在書き込み可能な .app バンドルから起動していないため自動差し替えできません。GitHub Releases ページを開いて v%@ をダウンロードしますか？")
+        case .openReleasePage: translations = ("Open GitHub Releases", "GitHub Releases を開く")
         }
         return language == .english ? translations.english : translations.japanese
     }

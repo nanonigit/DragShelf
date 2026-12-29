@@ -38,15 +38,30 @@ final class ShelfLanguageTests: XCTestCase {
         let tabs = try XCTUnwrap(views.compactMap { $0 as? NSTabView }.first)
         let popups = views.compactMap { $0 as? NSPopUpButton }
         let language = try XCTUnwrap(popups.first { $0.itemTitles == ["English", "日本語"] })
-        let otherPopups = popups.filter { $0 !== language }
-        let selections = otherPopups.map(\.indexOfSelectedItem)
+        let displayControl = try XCTUnwrap(
+            views.compactMap { $0 as? NSSegmentedControl }
+                .first { $0.accessibilityIdentifier() == "shelfDisplayMode" }
+        )
+        let placementButtons = views.compactMap { $0 as? NSButton }
+            .filter { $0.accessibilityIdentifier().hasPrefix("placement.") }
+        let updateButton = try XCTUnwrap(
+            views.compactMap { $0 as? NSButton }
+                .first { $0.accessibilityIdentifier() == "checkForUpdates" }
+        )
         let slider = try XCTUnwrap(views.compactMap { $0 as? NSSlider }.first)
-        let historyControl = try XCTUnwrap(views.compactMap { $0 as? NSSegmentedControl }.first)
+        let historyControl = try XCTUnwrap(
+            views.compactMap { $0 as? NSSegmentedControl }
+                .first { $0 !== displayControl }
+        )
+        XCTAssertEqual(displayControl.selectedSegment, 0)
+        XCTAssertEqual(placementButtons.count, ShelfPlacement.allCases.count)
+        XCTAssertEqual(placementButtons.first { $0.accessibilityIdentifier() == "placement.leftBottom" }?.state, .on)
         XCTAssertEqual(historyControl.selectedSegment, 1)
         XCTAssertEqual(management.window.title, "DragShelf Settings")
         XCTAssertEqual(tabs.tabViewItems.map(\.label), ["Settings", "Parked Items"])
         XCTAssertEqual(tabs.indexOfTabViewItem(tabs.selectedTabViewItem!), 0)
         XCTAssertEqual(language.indexOfSelectedItem, 0)
+        XCTAssertEqual(updateButton.title, "Check for Updates")
         tabs.selectTabViewItem(at: 1)
 
         for (index, expectedTitle, expectedTabs) in [
@@ -60,12 +75,13 @@ final class ShelfLanguageTests: XCTestCase {
             XCTAssertEqual(management.window.title, expectedTitle)
             XCTAssertEqual(tabs.tabViewItems.map(\.label), expectedTabs)
             XCTAssertEqual(tabs.indexOfTabViewItem(tabs.selectedTabViewItem!), 1)
-            let refreshedPopups = descendants(of: tabs.tabViewItems[0].view!)
-                .compactMap { $0 as? NSPopUpButton }.filter { $0 !== language }
-            XCTAssertEqual(refreshedPopups.map(\.indexOfSelectedItem), selections)
-            for popup in refreshedPopups {
-                XCTAssertEqual((popup.cell as? NSPopUpButtonCell)?.title, popup.titleOfSelectedItem)
-            }
+            XCTAssertEqual(displayControl.selectedSegment, 0)
+            XCTAssertEqual(displayControl.label(forSegment: 0), L(.list))
+            XCTAssertEqual(displayControl.label(forSegment: 1), L(.icons))
+            XCTAssertEqual(placementButtons.first { $0.accessibilityIdentifier() == "placement.leftBottom" }?.state, .on)
+            XCTAssertEqual(placementButtons.first { $0.accessibilityIdentifier() == "placement.leftBottom" }?.title, L(.leftBottom))
+            XCTAssertEqual(placementButtons.first { $0.accessibilityIdentifier() == "placement.rightBottom" }?.title, L(.rightBottom))
+            XCTAssertEqual(updateButton.title, L(.checkForUpdates))
             XCTAssertEqual(slider.doubleValue, 35)
             XCTAssertEqual(historyControl.selectedSegment, 1)
             XCTAssertEqual(model.files, [file])
@@ -86,6 +102,48 @@ final class ShelfLanguageTests: XCTestCase {
         management.window.contentView?.layoutSubtreeIfNeeded()
         let scroll = try XCTUnwrap(tabs.tabViewItems[0].view as? NSScrollView)
         XCTAssertGreaterThan(scroll.documentView!.bounds.height, scroll.contentView.bounds.height)
+    }
+
+    @MainActor
+    func testSwitchingPlacementFromRightBottomToLeftBottomUpdatesSelectionAndCallback() throws {
+        _ = NSApplication.shared
+        let suite = "DragShelf.PlacementUITests.\(UUID().uuidString)"
+        let defaults = UserDefaults(suiteName: suite)!
+        defer { defaults.removePersistentDomain(forName: suite) }
+        let model = ShelfModel(history: ShelfHistoryStore(defaults: defaults))
+        let management = ShelfManagementWindow(model: model, previews: FilePreviewStore(),
+                                               displayMode: .icons, placement: .rightBottom,
+                                               transparencyPercent: 0)
+        defer { management.window.close() }
+
+        var selectedPlacements: [ShelfPlacement] = []
+        management.onPlacementChange = { placement in
+            selectedPlacements.append(placement)
+            management.refresh(displayMode: .icons, placement: placement, transparencyPercent: 0)
+        }
+
+        let views = descendants(of: management.window.contentView!)
+        let buttons = Dictionary(uniqueKeysWithValues:
+            views.compactMap { $0 as? NSButton }
+                .filter { $0.accessibilityIdentifier().hasPrefix("placement.") }
+                .map { ($0.accessibilityIdentifier(), $0) }
+        )
+        let leftBottom = try XCTUnwrap(buttons["placement.leftBottom"])
+        let rightBottom = try XCTUnwrap(buttons["placement.rightBottom"])
+
+        XCTAssertEqual(rightBottom.state, .on)
+        XCTAssertEqual(leftBottom.state, .off)
+
+        XCTAssertTrue(leftBottom.sendAction(leftBottom.action, to: leftBottom.target))
+        XCTAssertEqual(selectedPlacements, [.leftBottom])
+        XCTAssertEqual(leftBottom.state, .on)
+        XCTAssertEqual(rightBottom.state, .off)
+
+        XCTAssertTrue(rightBottom.sendAction(rightBottom.action, to: rightBottom.target))
+        XCTAssertTrue(leftBottom.sendAction(leftBottom.action, to: leftBottom.target))
+        XCTAssertEqual(selectedPlacements, [.leftBottom, .rightBottom, .leftBottom])
+        XCTAssertEqual(leftBottom.state, .on)
+        XCTAssertEqual(rightBottom.state, .off)
     }
 
     @MainActor

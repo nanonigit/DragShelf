@@ -39,6 +39,7 @@ enum DragShelfMain {
 final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
     private let log = Logger(subsystem: "dev.local.DragShelf", category: "Detection")
     private let shelf = ShelfController()
+    private let updater = GitHubUpdater()
     private let probe = DragPasteboardProbe()
     private var detector = DragDetectionEngine()
     private var monitor: GlobalDragMonitor?
@@ -86,6 +87,13 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         shelf.onMenuBarVisibilityChange = { [weak self] in self?.setMenuBarVisibility($0) }
         shelf.onDockVisibilityChange = { [weak self] in self?.setDockVisibility($0) }
         shelf.onOpenInputSettings = { [weak self] in self?.requestInputAccess() }
+        shelf.onCheckForUpdates = { [weak self] in
+            guard let self else { return }
+            self.updater.checkForUpdates(presentingWindow: self.shelf.managementWindow)
+        }
+        updater.onStatusChange = { [weak self] text, isBusy in
+            self?.shelf.setUpdateStatus(text, isBusy: isBusy)
+        }
         shelf.managementStatusProvider = { [weak self] in self?.managementSystemStatus() ??
             ShelfManagementWindow.SystemStatus(inputGranted: false, detectionText: L(.checking),
                                                loginText: L(.checking), loginEnabled: false,
