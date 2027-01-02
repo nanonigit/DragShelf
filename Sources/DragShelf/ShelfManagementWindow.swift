@@ -1,5 +1,6 @@
 import AppKit
 import DragShelfCore
+import QuickLookUI
 
 @MainActor
 final class ShelfManagementWindow: NSObject, NSTableViewDataSource, NSTableViewDelegate {
@@ -17,7 +18,7 @@ final class ShelfManagementWindow: NSObject, NSTableViewDataSource, NSTableViewD
     private let previews: FilePreviewStore
     private var currentSettings: ShelfSettings
     let window: NSWindow
-    private let table = NSTableView()
+    private let table = ParkedFilesTableView()
     private let tabs = NSTabView(frame: NSRect(x: 0, y: 0, width: 600, height: 700))
     private let languagePopup = NSPopUpButton(frame: .zero, pullsDown: false)
     private let identityButton = NSButton(frame: .zero)
@@ -143,9 +144,25 @@ final class ShelfManagementWindow: NSObject, NSTableViewDataSource, NSTableViewD
         table.addTableColumn(column)
         table.headerView = nil
         table.rowHeight = 54
-        table.selectionHighlightStyle = .none
+        table.selectionHighlightStyle = .regular
+        table.allowsMultipleSelection = true
         table.delegate = self
         table.dataSource = self
+        table.previewURLsProvider = { [weak self] in
+            self?.model.files.filter { FileManager.default.fileExists(atPath: $0.path) } ?? []
+        }
+        table.selectedPreviewIndexProvider = { [weak self] urls in
+            guard let self else { return nil }
+            let row = self.table.selectedRow
+            guard self.model.files.indices.contains(row) else { return nil }
+            return urls.firstIndex(of: self.model.files[row])
+        }
+        table.onDeleteSelection = { [weak self] in
+            guard let self else { return }
+            let rows = self.table.selectedRowIndexes
+            guard !rows.isEmpty else { return }
+            self.model.remove(indices: rows)
+        }
 
         let scroll = NSScrollView(frame: NSRect(x: 0, y: 0, width: 580, height: 650))
         scroll.documentView = table
@@ -580,6 +597,11 @@ final class ShelfManagementWindow: NSObject, NSTableViewDataSource, NSTableViewD
             : L(.managementCount, model.files.count, model.maximumItems)
         emptyLabel.isHidden = !model.files.isEmpty
         table.reloadData()
+        table.refreshPreviewPanelIfVisible()
+    }
+
+    func tableViewSelectionDidChange(_ notification: Notification) {
+        table.syncPreviewSelectionIfVisible()
     }
 
     func refreshSystemStatus() {
@@ -733,6 +755,122 @@ final class ShelfManagementWindow: NSObject, NSTableViewDataSource, NSTableViewD
 
 private final class SettingsDocumentView: NSView {
     override var isFlipped: Bool { true }
+}
+
+@MainActor
+private final class ParkedFilesTableView: NSTableView,
+                                          @preconcurrency QLPreviewPanelDataSource,
+                                          @preconcurrency QLPreviewPanelDelegate {
+    var previewURLsProvider: (() -> [URL])?
+    var selectedPreviewIndexProvider: (([URL]) -> Int?)?
+    var onDeleteSelection: (() -> Void)?
+
+    private var previewURLs: [URL] = []
+    private weak var controlledPanel: QLPreviewPanel?
+
+    override func keyDown(with event: NSEvent) {
+        if ShelfDropView.isPreviewKey(event), NSEvent.pressedMouseButtons == 0 {
+            toggleQuickLook()
+            return
+        }
+        if event.keyCode == 51 || event.keyCode == 117 {
+            onDeleteSelection?()
+            return
+        }
+        if event.keyCode == 53, controlledPanel?.isVisible == true {
+            closeQuickLook()
+            return
+        }
+        super.keyDown(with: event)
+    }
+
+    func toggleQuickLook() {
+        if controlledPanel?.isVisible == true {
+            closeQuickLook()
+            return
+        }
+        let urls = previewURLsProvider?() ?? []
+        guard !urls.isEmpty, let startIndex = selectedPreviewIndexProvider?(urls) else { return }
+        previewURLs = urls
+        window?.makeFirstResponder(self)
+        guard let panel = QLPreviewPanel.shared() else { return }
+        panel.updateController()
+        panel.makeKeyAndOrderFront(nil)
+        if controlledPanel !== panel {
+            panel.updateController()
+        }
+        guard controlledPanel === panel else {
+            panel.orderOut(nil)
+            previewURLs = []
+            return
+        }
+        panel.reloadData()
+        panel.currentPreviewItemIndex = startIndex
+    }
+
+    func closeQuickLook() {
+        guard let panel = controlledPanel else { previewURLs = []; return }
+        panel.orderOut(nil)
+        previewURLs = []
+        panel.updateController()
+    }
+
+    func refreshPreviewPanelIfVisible() {
+        guard let panel = controlledPanel, panel.isVisible else { return }
+        let urls = previewURLsProvider?() ?? []
+        if urls.isEmpty {
+            closeQuickLook()
+            return
+        }
+        previewURLs = urls
+        panel.reloadData()
+        syncPreviewSelectionIfVisible()
+    }
+
+    func syncPreviewSelectionIfVisible() {
+        guard let panel = controlledPanel, panel.isVisible,
+              let idx = selectedPreviewIndexProvider?(previewURLs),
+              previewURLs.indices.contains(idx) else { return }
+        panel.currentPreviewItemIndex = idx
+    }
+
+    override func acceptsPreviewPanelControl(_ panel: QLPreviewPanel!) -> Bool {
+        !previewURLs.isEmpty
+    }
+
+    override func beginPreviewPanelControl(_ panel: QLPreviewPanel!) {
+        controlledPanel = panel
+        panel.dataSource = self
+        panel.delegate = self
+    }
+
+    override func endPreviewPanelControl(_ panel: QLPreviewPanel!) {
+        panel.dataSource = nil
+        panel.delegate = nil
+        controlledPanel = nil
+        previewURLs = []
+    }
+
+    func numberOfPreviewItems(in panel: QLPreviewPanel!) -> Int { previewURLs.count }
+
+    func previewPanel(_ panel: QLPreviewPanel!, previewItemAt index: Int) -> QLPreviewItem! {
+        previewURLs.indices.contains(index) ? (previewURLs[index] as NSURL) : nil
+    }
+
+    func previewPanel(_ panel: QLPreviewPanel!, handle event: NSEvent!) -> Bool {
+        guard event.type == .keyDown else { return false }
+        if event.keyCode == 49, event.isARepeat { return true }
+        if ShelfDropView.isPreviewKey(event) || event.keyCode == 53 {
+            closeQuickLook()
+            return true
+        }
+        if event.keyCode == 125 || event.keyCode == 126 {
+            super.keyDown(with: event)
+            syncPreviewSelectionIfVisible()
+            return true
+        }
+        return false
+    }
 }
 
 private final class ShelfLayoutPreviewView: NSView {

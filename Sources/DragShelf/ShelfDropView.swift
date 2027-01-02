@@ -58,12 +58,20 @@ final class ShelfDropView: NSView, NSDraggingSource, NSMenuDelegate,
     private var mouseDownEvent: NSEvent?
     private var mouseDownPoint = NSPoint.zero
     private var isDraggingAllPill = false
+    private var didStartDragSession = false
     private var hoverTrackingArea: NSTrackingArea?
     private var hoveredURL: URL?
     private var hoveredIndex: Int?
     private var hoverPoint: NSPoint?
     private var hoveredHeaderControl: HeaderControl?
-    private var previewedURL: URL?
+    private var previewedURLs: [URL] = []
+    private var previewedURL: URL? {
+        guard let panel = controlledPreviewPanel,
+              previewedURLs.indices.contains(panel.currentPreviewItemIndex) else {
+            return previewedURLs.first
+        }
+        return previewedURLs[panel.currentPreviewItemIndex]
+    }
     private weak var controlledPreviewPanel: QLPreviewPanel?
     private var originalPreviewLevel: NSWindow.Level?
     private weak var previousKeyWindow: NSWindow?
@@ -113,8 +121,14 @@ final class ShelfDropView: NSView, NSDraggingSource, NSMenuDelegate,
         let validIndices = IndexSet(selectedIndices.filter { files.indices.contains($0) })
         if validIndices != selectedIndices { selectedIndices = validIndices }
         scrollOffset = min(max(0, scrollOffset), maximumScrollOffset())
-        if let previewedURL, !files.contains(previewedURL) {
-            closePreview()
+        if !previewedURLs.isEmpty {
+            let existing = previewedURLs.filter { files.contains($0) && FileManager.default.fileExists(atPath: $0.path) }
+            if existing.isEmpty {
+                closePreview()
+            } else if existing != previewedURLs {
+                previewedURLs = existing
+                controlledPreviewPanel?.reloadData()
+            }
         }
         updateHover(at: hoverPoint)
         needsDisplay = true
@@ -374,13 +388,16 @@ final class ShelfDropView: NSView, NSDraggingSource, NSMenuDelegate,
         toolTip = parts.joined(separator: "\n")
     }
 
-    private func acquireFileFocus() {
+    private func acquireFileFocus(activateApp: Bool = false) {
         guard let window else { return }
-        window.makeFirstResponder(self)
-        if !window.isKeyWindow {
+        if activateApp {
+            NSApp.activate(ignoringOtherApps: true)
+            window.makeKeyAndOrderFront(nil)
+        } else if !window.isKeyWindow {
             previousKeyWindow = NSApp.keyWindow
             window.makeKey()
         }
+        window.makeFirstResponder(self)
     }
 
     private func releaseHoverFocus() {
@@ -416,12 +433,13 @@ final class ShelfDropView: NSView, NSDraggingSource, NSMenuDelegate,
             }
         }
         if Self.isPreviewKey(event), NSEvent.pressedMouseButtons == 0 {
-            let targetURL: URL? = hoverPoint.flatMap { previewURL(at: $0) }
-                ?? selectedIndices.first.flatMap { files.indices.contains($0) ? files[$0] : nil }
-            if let url = targetURL {
+            if let url = preferredPreviewURL() {
                 togglePreview(for: url)
                 return
             }
+        }
+        if handleArrowNavigation(event) {
+            return
         }
         if event.keyCode == 53 {
             if controlledPreviewPanel?.isVisible == true {
@@ -436,6 +454,36 @@ final class ShelfDropView: NSView, NSDraggingSource, NSMenuDelegate,
         }
     }
 
+    func preferredPreviewURL() -> URL? {
+        for idx in selectedIndices.sorted() where files.indices.contains(idx) {
+            let url = files[idx]
+            if FileManager.default.fileExists(atPath: url.path) {
+                return url
+            }
+        }
+        return hoverPoint.flatMap { previewURL(at: $0) }
+    }
+
+    private func handleArrowNavigation(_ event: NSEvent) -> Bool {
+        guard !files.isEmpty else { return false }
+        let step: Int
+        switch event.keyCode {
+        case 126, 123: step = -1 // Up / Left
+        case 125, 124: step = 1  // Down / Right
+        default: return false
+        }
+        let current = selectedIndices.first ?? -1
+        let next = current < 0 ? 0 : min(max(0, current + step), files.count - 1)
+        selectedIndices = [next]
+        lastClickedIndex = next
+        if controlledPreviewPanel?.isVisible == true,
+           let idx = previewedURLs.firstIndex(of: files[next]) {
+            controlledPreviewPanel?.currentPreviewItemIndex = idx
+        }
+        onUserInteraction?()
+        return true
+    }
+
     func togglePreview(for url: URL) {
         guard window?.isVisible == true, files.contains(url),
               FileManager.default.fileExists(atPath: url.path),
@@ -444,26 +492,32 @@ final class ShelfDropView: NSView, NSDraggingSource, NSMenuDelegate,
             closePreview()
             return
         }
-        previewedURL = url
+        let previewable = files.filter { FileManager.default.fileExists(atPath: $0.path) }
+        guard let startIndex = previewable.firstIndex(of: url) else { return }
+        previewedURLs = previewable
+        NSApp.activate(ignoringOtherApps: true)
+        window?.makeKeyAndOrderFront(nil)
         window?.makeFirstResponder(self)
-        window?.makeKey()
         guard let panel = QLPreviewPanel.shared() else { return }
-        panel.makeKeyAndOrderFront(nil)
         panel.updateController()
+        panel.makeKeyAndOrderFront(nil)
+        if controlledPreviewPanel !== panel {
+            panel.updateController()
+        }
         guard controlledPreviewPanel === panel else {
             panel.orderOut(nil)
-            previewedURL = nil
+            previewedURLs = []
             log.error("Quick Look could not acquire the shelf responder")
             NSSound.beep()
             return
         }
         panel.level = NSWindow.Level(rawValue: NSWindow.Level.statusBar.rawValue + 1)
         panel.reloadData()
-        panel.currentPreviewItemIndex = 0
+        panel.currentPreviewItemIndex = startIndex
     }
 
     override func acceptsPreviewPanelControl(_ panel: QLPreviewPanel!) -> Bool {
-        previewedURL != nil
+        !previewedURLs.isEmpty
     }
 
     override func beginPreviewPanelControl(_ panel: QLPreviewPanel!) {
@@ -479,25 +533,20 @@ final class ShelfDropView: NSView, NSDraggingSource, NSMenuDelegate,
         if let originalPreviewLevel { panel.level = originalPreviewLevel }
         originalPreviewLevel = nil
         controlledPreviewPanel = nil
-        previewedURL = nil
+        previewedURLs = []
     }
 
-    func numberOfPreviewItems(in panel: QLPreviewPanel!) -> Int { previewedURL == nil ? 0 : 1 }
+    func numberOfPreviewItems(in panel: QLPreviewPanel!) -> Int { previewedURLs.count }
 
     func previewPanel(_ panel: QLPreviewPanel!, previewItemAt index: Int) -> QLPreviewItem! {
-        index == 0 ? previewedURL.map { $0 as NSURL } : nil
+        previewedURLs.indices.contains(index) ? (previewedURLs[index] as NSURL) : nil
     }
 
     func previewPanel(_ panel: QLPreviewPanel!, handle event: NSEvent!) -> Bool {
         guard event.type == .keyDown else { return false }
         if event.keyCode == 49, event.isARepeat { return true }
         if Self.isPreviewKey(event) {
-            if NSEvent.pressedMouseButtons == 0, let point = hoverPoint,
-               let url = previewURL(at: point), url != previewedURL {
-                togglePreview(for: url)
-            } else {
-                closePreview()
-            }
+            closePreview()
             return true
         }
         if event.keyCode == 53 { closePreview(); return true }
@@ -505,9 +554,9 @@ final class ShelfDropView: NSView, NSDraggingSource, NSMenuDelegate,
     }
 
     private func closePreview() {
-        guard let panel = controlledPreviewPanel else { previewedURL = nil; return }
+        guard let panel = controlledPreviewPanel else { previewedURLs = []; return }
         panel.orderOut(nil)
-        previewedURL = nil
+        previewedURLs = []
         panel.updateController()
         updateHover(at: hoverPoint)
     }
@@ -1098,7 +1147,8 @@ final class ShelfDropView: NSView, NSDraggingSource, NSMenuDelegate,
             lastClickedIndex = index
         }
 
-        acquireFileFocus()
+        acquireFileFocus(activateApp: false)
+        didStartDragSession = false
         isDraggingAllPill = false
         pendingAnchorIndex = index
         pendingDragIndices = selectedIndices.contains(index) ? selectedIndices.sorted() : [index]
@@ -1110,6 +1160,7 @@ final class ShelfDropView: NSView, NSDraggingSource, NSMenuDelegate,
         guard !pendingDragIndices.isEmpty, let mouseDownEvent else { return }
         let point = convert(event.locationInWindow, from: nil)
         guard hypot(point.x - mouseDownPoint.x, point.y - mouseDownPoint.y) >= 4 else { return }
+        didStartDragSession = true
 
         let dragIndices = pendingDragIndices.filter { files.indices.contains($0) }
         let anchorIndex = pendingAnchorIndex
@@ -1145,10 +1196,16 @@ final class ShelfDropView: NSView, NSDraggingSource, NSMenuDelegate,
     }
 
     override func mouseUp(with event: NSEvent) {
+        let clickedItemWithoutDrag = !didStartDragSession && !selectedIndices.isEmpty && !pendingDragIndices.isEmpty
         pendingDragIndices = []
         pendingAnchorIndex = nil
         isDraggingAllPill = false
+        didStartDragSession = false
         mouseDownEvent = nil
+        if clickedItemWithoutDrag {
+            // Activate DragShelf on item click (not drag) so Space/Delete/Arrows work immediately.
+            acquireFileFocus(activateApp: true)
+        }
         updateHover(at: convert(event.locationInWindow, from: nil))
     }
 

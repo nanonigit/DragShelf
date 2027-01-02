@@ -62,6 +62,17 @@ final class ShelfQuickLookTests: XCTestCase {
     }
 
     @MainActor
+    func testSelectedFileTakesPriorityForSpaceQuickLook() async {
+        let view = makeView(mode: .list)
+        view.selectedIndices = [1]
+        XCTAssertEqual(view.preferredPreviewURL(), view.model?.files[1])
+        view.selectedIndices = [0]
+        XCTAssertEqual(view.preferredPreviewURL(), view.model?.files[0])
+        view.selectedIndices = []
+        XCTAssertNil(view.preferredPreviewURL())
+    }
+
+    @MainActor
     func testOnlyPlainNonRepeatingSpaceTriggersPreview() async {
         func key(_ code: UInt16, flags: NSEvent.ModifierFlags = [], repeatKey: Bool = false) -> NSEvent {
             NSEvent.keyEvent(with: .keyDown, location: .zero, modifierFlags: flags,
