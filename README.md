@@ -7,6 +7,15 @@
 **ウィンドウを切り替えるときも、ファイルの受け渡しをスムーズに。**
 
 <p align="center">
+  <img src="assets/shelf-vertical.png" alt="DragShelf Vertical Shelf" height="260">&nbsp;&nbsp;
+  <img src="assets/shelf-horizontal.png" alt="DragShelf Horizontal Shelf" height="220">
+</p>
+
+<p align="center">
+  <img src="assets/settings-window.png" alt="DragShelf Settings" width="520">
+</p>
+
+<p align="center">
   <img src="assets/demo.gif" alt="DragShelf Demo" width="720">
 </p>
 
@@ -40,7 +49,8 @@ If the shelf does not appear automatically, you can show it manually from the me
 - **Whole-shelf drop target.** Drop files anywhere on the open shelf; while dragging external files, the entire shelf highlights as an active drop target.
 - **Files you can recognize at a glance.** Supports image/PDF thumbnails, native macOS file & folder icons, customizable item sizes (Small / Medium / Large), maximum shelf size (30–90%), and middle-truncated filenames preserving extensions.
 - **Multi-select, batch drag, reorder & Undo.** Use `⌘`-click, `Shift`-click, or `⌘A` to select multiple files, drag selected or all files out at once, reorder items inside the shelf, press `Delete` to remove, and `⌘Z` to undo.
-- **Quick Look & Compact Idle mode.** Press **Space** for Quick Look, or enable **Compact When Idle** to shrink the shelf into a compact pill (`[Icon] N items`) when unused.
+- **Quick Look & Compact Idle mode.** Select a file in the floating shelf or the **Parked Items** tab and press **Space** for Quick Look (use arrow keys to step through files, Space/Esc to close). Enable **Compact When Idle** to shrink the shelf into a compact pill (`[Icon] N items`) when unused.
+- **In-app GitHub updater.** Click **Check for Updates** in Settings to check GitHub Releases, verify SHA-256 and code signature, update the app bundle, and relaunch automatically.
 - **A shelf that remembers its contents.** File references survive an app restart. Choose a limit of 5, 10, 25, 50, or 100 entries (default: 25); the oldest references leave the shelf when the limit is exceeded.
 - **Safe removal.** Each × removes only the shelf entry, never the original file. Removing the last entry hides the shelf.
 - **An unobtrusive place on your desktop.** Adjust transparency from 0–60%. The shelf stays in front while it holds files.
@@ -49,11 +59,11 @@ If the shelf does not appear automatically, you can show it manually from the me
 
 ### Settings and parked files
 
-The shelf's gear opens management. You can also open it from the menu-bar menu or by launching DragShelf from Applications—even when both icons are hidden.
+Open Settings from the shelf's `…` menu, the menu-bar menu, or by launching DragShelf from Applications—even when both icons are hidden. The `…` menu also offers quick switching for Vertical/Horizontal layout, corner position, item size, Select All, Undo, Remove All, About, and Quit.
 
-Use **Settings** for appearance, placement, history size, startup, and permission controls. **Parked Items** lets you review and remove file references. The menu-bar menu also provides Show/Hide Shelf actions.
+Use **Settings** for layout (with visual expansion previews), corner position, item size (Small / Medium / Large), maximum shelf size (30–90%), transparency, thumbnails/filenames, auto-expand/shrink, compact idle mode, history limit, launch at login, in-app GitHub updates, and permission status. **Parked Items** lets you review, preview with **Space** (Quick Look), and remove file references with **Delete** or `×`.
 
-Settings groups related choices under **General**, **Shelf Appearance**, **History**, and **Drag Detection**. Detailed permission troubleshooting is available through **Help**.
+Settings groups related choices under **Shelf Appearance**, **General**, **History**, and **Drag Detection**. Detailed permission troubleshooting is available through **Help**.
 
 The language selector updates Settings, the shelf, and the menu-bar menu without resetting parked files or other preferences.
 
@@ -136,7 +146,8 @@ ChatGPT や Claude、Cursor などの AI ツールを日常的に使うように
 - **棚全体でドロップ受け入れ。** 開いている棚のどこにドロップしてもファイルを追加でき、ファイルドラッグ中は棚全体がアクティブなドロップ領域として強調表示されます。
 - **置いたファイルを見分けやすく。** 画像・PDF のサムネイルと macOS 標準アイコンに対応し、表示サイズ（小／中／大）や棚の最大サイズ（30〜90%）、サムネイル／ファイル名表示をカスタマイズできます。
 - **複数選択・一括ドラッグ・並び替え・Undo。** `⌘`クリック／`Shift`クリック／`⌘A` で複数選択し、まとめてドラッグ・棚内並び替え・`Delete` での取り除き・`⌘Z` での取り消しが可能です。
-- **Quick Look とコンパクト表示。** `Space` キーでのクイックルック、および未使用時に `[アイコン] N件` へ自動縮小するコンパクト表示に対応しています。
+- **Quick Look とコンパクト表示。** フローティング棚または管理画面「一時置き」でファイルを選択し、`Space` キーでクイックルック表示できます（矢印キーで前後切替、`Space` / `Esc` で閉じる）。未使用時に `[アイコン] N件` へ自動縮小するコンパクト表示にも対応しています。
+- **アプリ内 GitHub アップデート。** 設定の「アップデートを確認」から GitHub Releases の最新版を確認し、SHA-256・署名検証のうえで自動更新＆再起動できます。
 - **再起動しても棚の内容を保持。** 保存件数は 5／10／25／50／100 件から選べ、初期値は 25 件です。上限を超えると古い参照から棚を外します。
 - **元ファイルを消さずに片付ける。** × で取り外すのは棚の項目だけです。最後の項目を取り外すと棚が隠れます。
 - **作業に合わせた見た目。** 透明度は 0〜60% で調整でき、ファイルが入っている間は棚が手前に表示されます。
@@ -145,13 +156,13 @@ ChatGPT や Claude、Cursor などの AI ツールを日常的に使うように
 
 ### 設定と、置いたファイルの管理
 
-棚の歯車から管理画面を開けます。メニューバーのメニューや「アプリケーション」から DragShelf を起動する方法でも開けるため、両方のアイコンを隠していても設定に戻れます。
+棚右上の `…` メニュー、メニューバーのメニュー、または「アプリケーション」から DragShelf を起動して管理画面を開けます（両方のアイコンを隠していても設定に戻れます）。`…` メニューからは縦型／横型の切替、棚の位置、表示サイズ、すべて選択、取り消し、すべて取り除く、About、終了もすぐ操作できます。
+
+「設定」では、展開方向プレビュー付きの棚レイアウト、四隅＋カーソル付近の配置、表示サイズ（小／中／大）、棚の最大サイズ（30〜90%）、透明度、サムネイル／ファイル名表示、自動拡張・縮小、未使用時のコンパクト表示、履歴件数、ログイン時起動、GitHub アップデート確認、入力監視の状態をまとめて管理できます。「一時置き」タブでは、行を選択して **Space キー** でクイックルック確認したり、**Delete キー** や `×` で棚から取り除いたりできます。
 
 言語を変更すると、設定・棚・メニューバーの文言が切り替わります。一時置きしたファイルや他の設定は初期化しません。
 
-設定項目は「基本設定」「棚の表示」「履歴」「ドラッグ検知」にまとめています。入力監視の詳しいトラブル対処は「ヘルプ」から確認できます。
-
-「設定」には見た目・表示位置・履歴件数・起動・権限の操作をまとめています。「一時置き」では、置いたファイルへの参照を確認・取り外しできます。メニューバーからは棚を表示・非表示にできます。
+設定項目は「棚の表示」「基本設定」「履歴」「ドラッグ検知」にまとめています。入力監視の詳しいトラブル対処は「ヘルプ」から確認できます。
 
 ### インストール
 
