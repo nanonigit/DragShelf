@@ -1319,7 +1319,21 @@ final class ShelfDropView: NSView, NSDraggingSource, NSMenuDelegate,
         quitItem.target = self
         menu.addItem(quitItem)
 
-        menu.popUp(positioning: nil, at: point, in: self)
+        let adjusted = adjustedMenuPoint(for: menu, preferred: point)
+        menu.popUp(positioning: nil, at: adjusted, in: self)
+    }
+
+    private func adjustedMenuPoint(for menu: NSMenu, preferred point: NSPoint) -> NSPoint {
+        menu.update()
+        let menuHeight = menu.size.height
+        guard menuHeight > 0, let window, let screen = window.screen ?? NSScreen.main else { return point }
+        let visible = screen.visibleFrame
+        let screenPoint = window.convertPoint(toScreen: convert(point, to: nil))
+        let spaceBelow = screenPoint.y - visible.minY
+        guard spaceBelow < menuHeight + 12 else { return point }
+        let desiredScreenY = min(visible.maxY - 12, visible.minY + menuHeight + 12)
+        let deltaUp = desiredScreenY - screenPoint.y
+        return NSPoint(x: point.x, y: point.y - deltaUp)
     }
 
     private func showContextMenu(for index: Int, at point: NSPoint) {
@@ -1365,7 +1379,8 @@ final class ShelfDropView: NSView, NSDraggingSource, NSMenuDelegate,
             menu.addItem(undoItem)
         }
 
-        menu.popUp(positioning: nil, at: point, in: self)
+        let adjusted = adjustedMenuPoint(for: menu, preferred: point)
+        menu.popUp(positioning: nil, at: adjusted, in: self)
     }
 
     @objc private func menuSwitchVertical() { onDisplayModeChange?(.list) }
